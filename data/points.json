@@ -862,5 +862,46 @@
       "VRB": {"pts":19,"exp":25.9,"price":18.3},
       "WIL": {"pts":10,"exp":10.8,"price":13.2}
     }
+  },
+  "qatar": {
+    "updated_to": "r",
+    "status": "provisional",
+    "drivers": {
+      "ALB": {"pts":4,"exp":2.5,"price":3.8},
+      "ALO": {"pts":4,"exp":-3.4,"price":4.2},
+      "ANT": {"pts":46,"exp":29.0,"price":27.7},
+      "BEA": {"pts":3,"exp":3.3,"price":4.4},
+      "BOR": {"pts":10,"exp":5.4,"price":7},
+      "BOT": {"pts":3,"exp":-3.4,"price":3},
+      "CAM": {"pts":8,"exp":2.0,"price":4.8},
+      "COL": {"pts":5,"exp":5.0,"price":7.6},
+      "GAS": {"pts":2,"exp":6.0,"price":9},
+      "HAD": {"pts":10,"exp":17.7,"price":16.7},
+      "HAM": {"pts":15,"exp":20.1,"price":25.4},
+      "HUL": {"pts":7,"exp":3.1,"price":7},
+      "LAW": {"pts":7,"exp":7.8,"price":12.3},
+      "LEC": {"pts":12,"exp":19.1,"price":24.9},
+      "LIN": {"pts":-12,"exp":7.0,"price":8.8},
+      "NOR": {"pts":20,"exp":26.9,"price":26.3},
+      "PER": {"pts":7,"exp":1.0,"price":3},
+      "PIA": {"pts":35,"exp":16.7,"price":22.8},
+      "RUS": {"pts":30,"exp":24.0,"price":27.1},
+      "SAI": {"pts":4,"exp":2.7,"price":8.4},
+      "STR": {"pts":-16,"exp":-9.4,"price":3},
+      "VER": {"pts":22,"exp":23.2,"price":29.4}
+    },
+    "constructors": {
+      "ALP": {"pts":58,"exp":20.1,"price":18.2},
+      "AST": {"pts":40,"exp":-7.6,"price":3.3},
+      "AUD": {"pts":33,"exp":17.6,"price":12.8},
+      "CAD": {"pts":1,"exp":-0.8,"price":3},
+      "FER": {"pts":51,"exp":53.5,"price":29.4},
+      "HAA": {"pts":25,"exp":9.3,"price":12},
+      "MCL": {"pts":113,"exp":56.0,"price":33.6},
+      "MER": {"pts":78,"exp":68.1,"price":34},
+      "RED": {"pts":74,"exp":54.9,"price":33.9},
+      "VRB": {"pts":19,"exp":29.6,"price":18.9},
+      "WIL": {"pts":10,"exp":10.8,"price":13.8}
+    }
   }
 } 
