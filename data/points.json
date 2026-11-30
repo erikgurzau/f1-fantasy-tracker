@@ -865,7 +865,7 @@
   },
   "qatar": {
     "updated_to": "r",
-    "status": "provisional",
+    "status": "updated",
     "drivers": {
       "ALB": {"pts":4,"exp":2.5,"price":3.8},
       "ALO": {"pts":-16,"exp":-3.4,"price":4.2},
@@ -875,7 +875,7 @@
       "BOT": {"pts":5,"exp":-3.4,"price":3},
       "CAM": {"pts":6,"exp":2.0,"price":4.8},
       "COL": {"pts":4,"exp":5.0,"price":7.6},
-      "GAS": {"pts":-2,"exp":6.0,"price":9},
+      "GAS": {"pts":0,"exp":6.0,"price":9},
       "HAD": {"pts":14,"exp":17.7,"price":16.7},
       "HAM": {"pts":15,"exp":20.1,"price":25.4},
       "HUL": {"pts":6,"exp":3.1,"price":7},
@@ -891,17 +891,17 @@
       "VER": {"pts":22,"exp":23.2,"price":29.4}
     },
     "constructors": {
-      "ALP": {"pts":7,"exp":20.1,"price":18.2},
+      "ALP": {"pts":9,"exp":20.1,"price":18.2},
       "AST": {"pts":-34,"exp":-7.6,"price":3.3},
-      "AUD": {"pts":32,"exp":17.6,"price":12.8},
+      "AUD": {"pts":27,"exp":17.6,"price":12.8},
       "CAD": {"pts":13,"exp":-0.8,"price":3},
       "FER": {"pts":44,"exp":53.5,"price":29.4},
       "HAA": {"pts":9,"exp":9.3,"price":12},
       "MCL": {"pts":61,"exp":56.0,"price":33.6},
       "MER": {"pts":92,"exp":68.1,"price":34},
-      "RED": {"pts":48,"exp":54.9,"price":33.9},
-      "VRB": {"pts":9,"exp":29.6,"price":18.9},
-      "WIL": {"pts":9,"exp":10.8,"price":13.8}
+      "RED": {"pts":51,"exp":54.9,"price":33.9},
+      "VRB": {"pts":29,"exp":29.6,"price":18.9},
+      "WIL": {"pts":12,"exp":10.8,"price":13.8}
     }
   }
 } 
