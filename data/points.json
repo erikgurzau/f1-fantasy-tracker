@@ -900,7 +900,7 @@
       "MCL": {"pts":61,"exp":56.0,"price":33.6},
       "MER": {"pts":92,"exp":68.1,"price":34},
       "RED": {"pts":51,"exp":54.9,"price":33.9},
-      "VRB": {"pts":19,"exp":29.6,"price":18.9},
+      "VRB": {"pts":29,"exp":29.6,"price":18.9},
       "WIL": {"pts":12,"exp":10.8,"price":13.8}
     }
   }
