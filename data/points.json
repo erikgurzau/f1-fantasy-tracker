@@ -41,7 +41,6 @@
     }
   },
  "china": {
-    "last_update": "2026-03-15T10:04:51.255419Z",
     "updated_to": "r",
     "status": "updated",
     "drivers": {
@@ -83,7 +82,6 @@
     }
   },
   "japan": {
-    "last_update": "2026-03-29T09:51:19.339918Z",
     "updated_to": "r",
     "status": "updated",
     "drivers": {
@@ -125,7 +123,6 @@
     }
   },
   "miami": {
-    "last_update": "2026-05-06T04:03:00.000000Z",
     "updated_to": "r",
     "status": "updated",
     "drivers": {
@@ -440,7 +437,7 @@
       "VER": {"pts":39,"exp":18.4,"price":27.7}
     },
     "constructors": {
-      "ALP": {"pts":17,"exsp":13.5,"price":18.5},
+      "ALP": {"pts":17,"exp":13.5,"price":18.5},
       "AST": {"pts":36,"exp":-3.3,"price":5.1},
       "AUD": {"pts":29,"exp":15.7,"price":6.2},
       "CAD": {"pts":-37,"exp":-6.6,"price":3.6},
@@ -902,6 +899,47 @@
       "RED": {"pts":51,"exp":54.9,"price":33.9},
       "VRB": {"pts":29,"exp":29.6,"price":18.9},
       "WIL": {"pts":12,"exp":10.8,"price":13.8}
+    }
+  },
+  "abu-dhabi": {
+    "updated_to": "",
+    "status": "",
+    "drivers": {
+      "ALB": {"pts":0,"exp":5,"price":3.2},
+      "ALO": {"pts":0,"exp":5.2,"price":3.6},
+      "ANT": {"pts":0,"exp":34.8,"price":28},
+      "BEA": {"pts":0,"exp":6.4,"price":5},
+      "BOR": {"pts":0,"exp":6.9,"price":7.6},
+      "BOT": {"pts":0,"exp":2.1,"price":3},
+      "CAM": {"pts":0,"exp":5.8,"price":4.2},
+      "COL": {"pts":0,"exp":7,"price":8.2},
+      "GAS": {"pts":0,"exp":7.4,"price":9.6},
+      "HAD": {"pts":0,"exp":17.4,"price":16.9},
+      "HAM": {"pts":0,"exp":20.2,"price":25.5},
+      "HUL": {"pts":0,"exp":5.2,"price":7.2},
+      "LAW": {"pts":0,"exp":10.2,"price":12.1},
+      "LEC": {"pts":0,"exp":20,"price":24.8},
+      "LIN": {"pts":0,"exp":9,"price":8.2},
+      "NOR": {"pts":0,"exp":28,"price":26.6},
+      "PER": {"pts":0,"exp":4.2,"price":3},
+      "PIA": {"pts":0,"exp":18.1,"price":23.1},
+      "RUS": {"pts":0,"exp":25.7,"price":27.2},
+      "SAI": {"pts":0,"exp":4.5,"price":8.6},
+      "STR": {"pts":0,"exp":4.2,"price":3},
+      "VER": {"pts":0,"exp":23.6,"price":29.7}
+    },
+    "constructors": {
+      "ALP": {"pts":0,"exp":22.2,"price":18.8},
+      "AST": {"pts":0,"exp":13.6,"price":3},
+      "AUD": {"pts":0,"exp":19.9,"price":13.4},
+      "CAD": {"pts":0,"exp":7.2,"price":3},
+      "FER": {"pts":0,"exp":52,"price":29.7},
+      "HAA": {"pts":0,"exp":15.5,"price":11.8},
+      "MCL": {"pts":0,"exp":57.1,"price":33.9},
+      "MER": {"pts":0,"exp":73.6,"price":34},
+      "RED": {"pts":0,"exp":53.4,"price":34},
+      "VRB": {"pts":0,"exp":33.2,"price":19.2},
+      "WIL": {"pts":0,"exp":14.4,"price":13.2}
     }
   }
 } 
