@@ -19,11 +19,15 @@ function renderChampion() {
 
     el.style.display = '';
     el.innerHTML = `
-        <div class="champ-card">
+        <div class="card-db champ-card text-center">
             <canvas class="champ-confetti" id="champ-confetti"></canvas>
-            <div class="px-3 pt-3"><div class="champ-label">SEASON_${REG.season} // CHAMPION</div></div>
+            <div class="px-3 mb-2">
+                <div class="champ-label">
+                    SEASON_${REG.season} // CHAMPION
+                    <span class="champ-rank">#1</span>
+                </div>
+            </div>
             <div class="champ-head">
-                <div class="champ-icon">#1</div>
                 <div class="champ-id">
                     <div class="champ-code">${champ.code}</div>
                     <div class="champ-name">${champ.name}</div>
@@ -61,10 +65,10 @@ function startChampionConfetti(canvas) {
         y,
         w: 5 + Math.random() * 6,
         h: 8 + Math.random() * 8,
-        vy: 0.8 + Math.random() * 1.6,
+        vy: 0.4 + Math.random() * 0.8,
         vx: (Math.random() - 0.5) * 1.2,
         rot: Math.random() * Math.PI * 2,
-        vr: (Math.random() - 0.5) * 0.18,
+        vr: (Math.random() - 0.5) * 0.09,
         sway: Math.random() * Math.PI * 2,
         color: colors[Math.floor(Math.random() * colors.length)],
     });
@@ -78,7 +82,7 @@ function startChampionConfetti(canvas) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         pieces.forEach((p, i) => {
-            p.sway += 0.05;
+            p.sway += 0.025;
             p.x += p.vx + Math.sin(p.sway) * 0.6;
             p.y += p.vy;
             p.rot += p.vr;

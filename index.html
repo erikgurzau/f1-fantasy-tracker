@@ -44,6 +44,7 @@
     <link rel="stylesheet" href="./css/stats.css">
     <link rel="stylesheet" href="./css/h2h.css">
     <link rel="stylesheet" href="./css/misc.css">
+    <link rel="stylesheet" href="./css/history.css">
     <link rel="stylesheet" href="./css/boot-screen.css">
 </head>
 <body>
@@ -57,8 +58,9 @@
         <div id="updated-status" class="label mt-1"></div>
     </header>
 
+    <div id="league-view">
+    <div id="banner" class="banner mb-4"></div>
     <div id="champion" style="display:none"></div>
-        <div id="banner" class="banner mb-4"></div>
 
     <!-- NAV TABS -->
     <nav class="nav-tabs-db pt-3 mb-0">
@@ -107,6 +109,12 @@
         <div class="mt-4" id="h2h-wrap"></div>
     </div>
 
+    </div>
+
+    <div id="history-view" style="display:none">
+        <div id="history-wrap"></div>
+    </div>
+
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
@@ -119,6 +127,8 @@
 <script src="./js/hub.js"></script>
 <script src="./js/stats.js"></script>
 <script src="./js/h2h.js"></script>
+<script src="./js/history-data.js"></script>
+<script src="./js/history.js"></script>
 <script src="./js/boot.js"></script>
 <script src="./js/app.js"></script>
 
@@ -128,7 +138,7 @@
         <div class="footer-logo-row d-flex align-items-center justify-content-between">
             <img src="./assets/f1ft-no-bg-logo.png" alt="F1_FANTASY_TRACKER" height="15px">
             <div class="term-line diff-small gap-3">
-                <span class="term-cmd"><span class="term-prompt">$</span> ./f1ft --v <span class="term-val">2.9.0</span></span>
+                <span class="term-cmd"><span class="term-prompt">$</span> ./f1ft --v <span class="term-val">3.0.0</span></span>
             </div>
         </div>
 

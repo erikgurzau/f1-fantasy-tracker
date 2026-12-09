@@ -18,6 +18,7 @@
 .standings-header  { border-bottom:1px solid var(--border); background:var(--bg-surface); padding:.55rem .65rem; }
 .standings-row     { border-bottom:1px solid var(--border); }
 .standings-row:last-child { border-bottom:none; }
+.standings-row--leader > .standings-main { background:rgba(227,179,65,.12); }
 .standings-main    { cursor:pointer; }
 
 .s-rank        { font-size:.88rem; color:var(--text-muted); text-align:center; }

@@ -2,10 +2,22 @@
 // Depends on: common.js
 
 async function loadData() {
-    [REG, RESULTS] = await Promise.all([
+    [REG, RESULTS, HISTORY] = await Promise.all([
         fetch('./data/registry.json').then(r => r.json()),
         fetch(new URLSearchParams(location.search).has('fake') ? './data/points_fake.json' : './data/points.json').then(r => r.json()).catch(() => ({})),
+        fetch('./data/history.json').then(r => r.json()),
     ]);
+
+    const pointEntries = await Promise.all(Object.keys(HISTORY ?? {}).map(async year => {
+        if (!/^\d{4}$/.test(year)) return [year, null];
+        const response = await fetch(`./data/${year}_points.json`, { cache: 'no-store' });
+        if (response.status === 404) return [year, null];
+        if (!response.ok) throw new Error(`Failed to load ${year} points: HTTP ${response.status}`);
+        return [year, await response.json()];
+    }));
+    HISTORY_POINTS = Object.fromEntries(
+        pointEntries.filter(([, points]) => points !== null)
+    );
 }
 
 function latestPrice(code, type) {

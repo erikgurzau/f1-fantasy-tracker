@@ -1,6 +1,8 @@
 // ── SHARED STATE ─────────────────────────────────────────
 let REG          = null;
 let RESULTS      = {};
+let HISTORY      = null;
+let HISTORY_POINTS = {};
 let STATE        = {};
 let activeKey    = null;
 let selectedRound = null;

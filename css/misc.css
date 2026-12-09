@@ -36,7 +36,7 @@
 .access-denied-footer { font-size:.75rem; color:var(--text-muted); border-top:1px solid var(--border); padding-top:1rem; }
 
 /* ── FOOTER ──────────────────────────────────────────────── */
-.footer-db { border-top:1px solid var(--border); background:var(--bg-surface); padding:.75rem 0; margin-top:2rem; }
+.footer-db { border-top:1px solid var(--border); background:var(--bg-surface); padding:.75rem 0; }
 .footer-logo-row { padding-bottom:.8rem; border-bottom:1px solid var(--border); }
 .footer-inner {display:flex; padding: 1rem; background-color: var(--bg-base); font-size:.72rem; gap: 1rem;align-items: center;justify-content: center;}
 .footer-title  { font-weight:700; color:var(--text-muted); letter-spacing:.06em; }

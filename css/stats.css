@@ -156,7 +156,7 @@
 .player-round-toggle:hover { background:rgba(0,0,0,.25); }
 .player-round-toggle .label { margin-bottom:0; }
 
-.standings-detail.player-round-detail { padding:.4rem 0; border-top:none; }
+.standings-detail.player-round-detail { padding:0 0 .4rem; border-top:none; }
 .player-round-row {
     display:flex; align-items:center; justify-content:space-between;
     gap:.5rem; padding:.35rem .85rem; font-size:.82rem;

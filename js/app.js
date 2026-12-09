@@ -3,14 +3,15 @@
 
 let activeTab = 'overview';
 const tabRendered = { overview: false, stats: false, h2h: false };
+let historyRendered = false;
 
 function switchTab(name) {
     if (activeTab === name) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
     }
-    document.querySelectorAll('.nav-tab').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('onclick').includes(`'${name}'`));
+    document.querySelectorAll('#league-view .nav-tab').forEach(btn => {
+        btn.classList.toggle('active', (btn.getAttribute('onclick') ?? '').includes(`'${name}'`));
     });
     document.querySelectorAll('.nav-pane').forEach(pane => {
         pane.classList.toggle('active', pane.id === `pane-${name}`);
@@ -22,6 +23,45 @@ function switchTab(name) {
         if (name === 'stats') renderStats();
         if (name === 'h2h')   renderH2H();
     }
+}
+
+function switchAppView(view) {
+    if (view !== 'season' && view !== 'history') return;
+
+    const leagueView = document.getElementById('league-view');
+    const historyView = document.getElementById('history-view');
+    if (!leagueView || !historyView) return;
+
+    const showHistory = view === 'history';
+    leagueView.style.display = showHistory ? 'none' : 'block';
+    historyView.style.display = showHistory ? 'block' : 'none';
+
+    const viewToggle = document.getElementById('btn-open-history');
+    if (viewToggle) {
+        const icon = viewToggle.querySelector('i');
+        if (icon) {
+            icon.className = showHistory
+                ? 'bi bi-record-circle me-1'
+                : 'bi bi-clock-history me-1';
+        }
+        const label = viewToggle.querySelector('.history-term-label');
+        if (label) label.textContent = showHistory ? `VIEW_${REG.season}` : 'VIEW_HISTORY';
+        viewToggle.setAttribute(
+            'aria-label',
+            showHistory ? 'Return to season view' : 'Open championship history',
+        );
+    }
+
+    if (showHistory && !historyRendered) {
+        renderHistory();
+        historyRendered = true;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleAppView() {
+    const isHistory = document.getElementById('history-view')?.style.display !== 'none';
+    switchAppView(isHistory ? 'season' : 'history');
 }
 
 // ── ADMIN PICKER ──────────────────────────────────────────
@@ -132,7 +172,6 @@ window.onload = async () => {
     document.getElementById('app-subtitle').innerHTML = `F1_FANTASY_TRACKER <span class="opacity-50">//</span> ${REG.season}`;
     document.getElementById('league-name').textContent  = lg.name;
     document.title = `${lg.name} // F1FT ${REG.season}`;
-
     selectedRound = currentRound?.id ?? REG.rounds[0].id;
     tabRendered.overview = true;
 

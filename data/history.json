@@ -1,0 +1,95 @@
+{
+  "2026": {
+    "drivers": {
+      "VER":{"name":"Max Verstappen","init_price":27.7,"constructor":"RED"},
+      "RUS":{"name":"George Russell","init_price":27.4,"constructor":"MER"},
+      "NOR":{"name":"Lando Norris","init_price":27.2,"constructor":"MCL"},
+      "PIA":{"name":"Oscar Piastri","init_price":25.5,"constructor":"MCL"},
+      "ANT":{"name":"Kimi Antonelli","init_price":23.2,"constructor":"MER"},
+      "LEC":{"name":"Charles Leclerc","init_price":22.8,"constructor":"FER"},
+      "HAM":{"name":"Lewis Hamilton","init_price":22.5,"constructor":"FER"},
+      "HAD":{"name":"Isack Hadjar","init_price":15.1,"constructor":"RED"},
+      "GAS":{"name":"Pierre Gasly","init_price":12.0,"constructor":"ALP"},
+      "SAI":{"name":"Carlos Sainz","init_price":11.8,"constructor":"WIL"},
+      "ALB":{"name":"Alex Albon","init_price":11.6,"constructor":"WIL"},
+      "ALO":{"name":"Fernando Alonso","init_price":10.0,"constructor":"AST"},
+      "STR":{"name":"Lance Stroll","init_price":8.0,"constructor":"AST"},
+      "BEA":{"name":"Oliver Bearman","init_price":7.4,"constructor":"HAA"},
+      "OCO":{"name":"Esteban Ocon","init_price":7.3,"constructor":"HAA"},
+      "HUL":{"name":"Nico Hulkenberg","init_price":6.8,"constructor":"AUD"},
+      "LAW":{"name":"Liam Lawson","init_price":6.5,"constructor":"VRB"},
+      "BOR":{"name":"Gabriel Bortoleto","init_price":6.4,"constructor":"AUD"},
+      "LIN":{"name":"Arvid Lindblad","init_price":6.2,"constructor":"VRB"},
+      "COL":{"name":"Franco Colapinto","init_price":6.2,"constructor":"ALP"},
+      "PER":{"name":"Sergio Perez","init_price":6.0,"constructor":"CAD"},
+      "BOT":{"name":"Valtteri Bottas","init_price":5.9,"constructor":"CAD"},
+      "HIR":{"name":"Ryo Hirakawa","init_price":6.6,"constructor":"HAA"},
+      "CAM":{"name":"Rafael Câmara","init_price":6,"constructor":"HAA"}
+    },
+    "constructors": {
+      "MER":{"name":"Mercedes","init_price":29.3},
+      "MCL":{"name":"McLaren","init_price":28.9},
+      "FER":{"name":"Ferrari","init_price":23.3},
+      "RED":{"name":"Red Bull","init_price":28.2},
+      "AST":{"name":"Aston Martin","init_price":10.3},
+      "WIL":{"name":"Williams","init_price":12.0},
+      "ALP":{"name":"Alpine","init_price":12.5},
+      "HAA":{"name":"Haas","init_price":7.4},
+      "VRB":{"name":"Racing Bulls","init_price":6.3},
+      "AUD":{"name":"Audi","init_price":6.6},
+      "CAD":{"name":"Cadillac","init_price":6}
+    },
+    "championships": [
+      {"key":"predestinati","name":"PREDESTINATI","players":[
+        {"code":"ERI","team":{"constructors":["MCL","FER"],"captain":"ANT","drivers":["BOR","COL","PER","BOT"]}},
+        {"code":"AMA","team":{"constructors":["FER","VRB"],"captain":"LEC","drivers":["VER","BEA","LAW","PER"]}},
+        {"code":"LOR","team":{"constructors":["MER","VRB"],"captain":"RUS","drivers":["GAS","SAI","OCO","BOT"]},"transfers":[{"round":"brazil","out":"OCO","in":"CAM"}]},
+        {"code":"PIE","team":{"constructors":["FER","HAA"],"captain":"LEC","drivers":["PIA","BEA","HUL","LAW"]}}
+      ]},
+      {"key":"mega-f1-rete","name":"MEGA-F1-RETE","players":[
+        {"code":"ERI","team":{"constructors":["MER","FER"],"captain":"LEC","drivers":["LAW","COL","PER","BOT"]}},
+        {"code":"ROS","team":{"constructors":["FER","VRB"],"captain":"VER","drivers":["LEC","BEA","COL","LIN"]}},
+        {"code":"AND","team":{"constructors":["MER","VRB"],"captain":"LEC","drivers":["HAD","SAI","BEA","COL"]}},
+        {"code":"LUC","team":{"constructors":["MER","AUD"],"captain":"LEC","drivers":["HAD","SAI","BEA","LIN"]}}
+      ]}
+    ]
+  },
+  "2025": {
+    "championships": [
+      {"key":"predestinati","name":"PREDESTINATI","players":[
+        {"code":"ERI","points":4048},
+        {"code":"PIE","points":3069},
+        {"code":"LOR","points":2879},
+        {"code":"AMA","points":2547}
+      ]}
+    ]
+  },
+  "2024": {
+    "championships": [
+      {"key":"predestinati","name":"PREDESTINATI","players":[
+        {"code":"PIE","points":3755},
+        {"code":"LOR","points":3598},
+        {"code":"AMA","points":3495},
+        {"code":"ERI","points":3237}
+      ]}
+    ]
+  },
+  "2023": {
+    "championships": [
+      {"key":"predestinati","name":"PREDESTINATI","players":[
+        {"code":"PIE","points":4852},
+        {"code":"LOR","points":4713},
+        {"code":"ERI","points":4692}
+      ]}
+    ]
+  },
+  "2022": {
+    "championships": [
+      {"key":"predestinati","name":"PREDESTINATI","players":[
+        {"code":"PIE","points":3890},
+        {"code":"ERI","points":3671},
+        {"code":"LOR","points":3329}
+      ]}
+    ]
+  }
+}

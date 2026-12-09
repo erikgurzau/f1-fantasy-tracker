@@ -549,7 +549,7 @@ function buildTeamBuilderInner() {
             <div class="d-flex flex-column" style="gap:.35rem">${dSlots}</div>
             <div class="hub-row-hd hub-section-sep d-flex justify-content-between mb-1"><span>CONSTRUCTORS</span><span>PTS / PRICE</span></div>
             <div class="d-flex flex-column" style="gap:.35rem">${cSlots}</div>
-            <div class="mt-3 pt-2 bt text-right">
+            <div class="mt-3 pt-3 bt text-right">
                 <button class="price-toggle" onclick="resetTeamBuilder()"><i class="bi bi-arrow-counterclockwise me-1"></i>RESET</button>
             </div>
         </div>`;

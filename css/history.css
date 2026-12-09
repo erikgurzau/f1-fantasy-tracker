@@ -1,0 +1,108 @@
+.history-toggle-card { border-top:0; padding:.35rem 1.1rem; }
+.history-card-button {
+    display:inline-flex; align-items:center; gap:.5rem;
+    border:0; padding:0; background:none; color:var(--accent);
+    font:inherit; font-size:.9rem; font-weight:700; text-transform:none; cursor:pointer;
+}
+.history-card-button:focus-visible { outline:1px solid var(--accent); outline-offset:2px; }
+.history-term-label { font-size:.78rem; }
+
+.history-title-row {
+    display:flex; align-items:center; justify-content:space-between;
+    gap:.75rem; margin-bottom:.75rem;
+}
+.history-season-explorer { margin-bottom:.75rem; }
+.history-year-controls {
+    display:flex; align-items:center; gap:.6rem;
+    padding:.2rem 0; margin-bottom:.5rem;
+}
+.history-year-carousel {
+    display:flex; gap:.65rem; overflow-x:auto;
+    scroll-snap-type:x mandatory; scrollbar-width:none;
+    padding:2px 4px 6px; -webkit-overflow-scrolling:touch;
+}
+.history-year-carousel::-webkit-scrollbar { display:none; }
+.history-year-card {
+    flex:0 0 130px; min-height:120px; scroll-snap-align:start;
+    display:flex; flex-direction:column; gap:.25rem;
+    border:1px solid var(--border); background:var(--bg-surface);
+    color:var(--text-main); padding:.65rem .7rem .55rem;
+    font:inherit; text-align:left; cursor:pointer;
+    transition:border-color .15s, background .15s;
+}
+.history-year-card:hover { background:var(--bg-hover); }
+.history-year-card.active {
+    border-color:var(--accent); outline:2px solid var(--accent); outline-offset:-1px;
+}
+.history-year-card.is-completed {
+    position:relative; overflow:hidden; border-color:var(--pos);
+}
+.history-year-card.is-completed::before {
+    content:""; position:absolute; z-index:0; inset:0; pointer-events:none;
+    background:rgba(96,182,142,.13);
+}
+.history-year-card.is-completed > span { position:relative; z-index:1; }
+.history-year-card.is-completed.active { outline-color:var(--pos); }
+.history-year-card-year {
+    display:flex; align-items:center; gap:.35rem;
+    color:var(--text-muted); font-size:.68rem;
+}
+.history-year-card-winner { font-size:1rem; font-weight:700; }
+.history-year-card-title { font-size:.6rem; }
+.history-year-card-status {
+    color:var(--text-muted); font-size:.68rem;
+    margin-top:auto; text-transform:uppercase;
+}
+.history-year-card.is-completed .history-year-card-status { color:var(--pos); }
+.history-year-card:not(.is-completed) .history-year-card-status { color:var(--accent); }
+
+.history-all-time-header,
+.history-all-time-main {
+    grid-template-columns:20px minmax(0,1fr) 65px 65px 10px;
+}
+.history-all-time-main { cursor:pointer; }
+.standings-detail.history-player-detail { padding:0; }
+.history-player-stats .stat-sec-row { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+.history-player-stats .stat-sec-row .sc { padding:.55rem .65rem; }
+.history-player-stat--best .sv { color:var(--warn); }
+.history-records-grid { grid-template-columns:1fr; }
+.history-championship-wins { overflow:hidden; }
+.history-wins-board { padding:.25rem 1.25rem .35rem; }
+.history-wins-row {
+    display:grid; grid-template-columns:30px minmax(40px,auto) minmax(30px,1fr) 80px;
+    align-items:center; gap:.75rem; padding:.45rem 0;
+    border-bottom:1px solid var(--border);
+}
+.history-wins-row:last-child { border-bottom:0; }
+.history-wins-rank { color:var(--text-muted); font-size:.95rem; text-align:center; }
+.history-wins-code { font-size:1rem; font-weight:700; }
+.history-wins-bar { display:block; height:4px; background:var(--border); }
+.history-wins-bar > span { display:block; height:100%; background:var(--warn); }
+.history-wins-value { text-align:right; font-size:1rem; font-weight:700; }
+.history-wins-value--leader { color:var(--warn); }
+.history-wins-value small {
+    color:inherit; font-size:.68rem; font-weight:400; margin-left:.4rem;
+}
+.history-record-empty {
+    text-align:center; padding:.75rem; font-size:.72rem;
+}
+.history-standing-main--expand { cursor:pointer; }
+.history-standing-main--expand:focus-visible {
+    outline:2px solid var(--accent);
+    outline-offset:2px;
+}
+.history-transfer-label { color:var(--text-muted); font-size:.68rem; }
+
+@media (max-width: 620px) {
+    .history-wins-board { padding:.2rem .85rem .3rem; }
+    .history-wins-row {
+        grid-template-columns:24px minmax(40px,auto) minmax(20px,1fr) 70px;
+        gap:.5rem;
+    }
+    .history-all-time-header,
+    .history-all-time-main {
+        grid-template-columns:20px minmax(0,1fr) 58px 56px 10px;
+    }
+    .history-year-controls { gap:.45rem; }
+    .history-year-card { flex-basis:112px; min-height:112px; padding:.55rem; }
+}

@@ -21,6 +21,13 @@ const SCORING_SESSIONS = new Set(['sq', 'q', 'sr', 'r']);
 function renderUpdatedStatus(now) {
     const el = document.getElementById('updated-status');
     if (!el) return;
+    const historyCard = `
+        <div class="card-db text-center history-toggle-card">
+            <button id="btn-open-history" class="history-card-button" type="button" onclick="toggleAppView()">
+                <i class="bi bi-clock-history me-1" aria-hidden="true"></i>
+                <span class="history-term-label">VIEW_HISTORY</span>
+            </button>
+        </div>`;
 
     // First scoreable session key for a round (sprint_qualy or qualy)
     function firstScoringSession(r) {
@@ -87,7 +94,8 @@ function renderUpdatedStatus(now) {
                     ./f1ft --status_points
                     <span class="term-muted">—</span>
                 </div>
-            </div>`;
+            </div>
+            ${historyCard}`;
         return;
     }
 
@@ -139,11 +147,23 @@ function renderUpdatedStatus(now) {
         </div>`;
     }
 
-    html += `</div>`;
+    html += `</div>${historyCard}`;
     el.innerHTML = html;
 }
 
 function renderBanner() {
+    const banner = document.getElementById('banner');
+    if (!banner) return;
+
+    const allRoundsDone = REG.rounds.every(r => isRoundComplete(r) || r.status === 'cancelled');
+    if (cdInterval) clearInterval(cdInterval);
+    if (allRoundsDone) {
+        banner.innerHTML = '';
+        banner.style.display = 'none';
+        return;
+    }
+    banner.style.display = '';
+
     const total   = REG.rounds.length;
     const current = currentRound ? currentRound.n : REG.rounds.filter(r => isRoundComplete(r) || isRoundPartial(r)).length;
     const pct     = Math.round(current / total * 100);
@@ -162,8 +182,6 @@ function renderBanner() {
     })();
     const last = lastWithData;
     const next = currentRound;
-
-    if (cdInterval) clearInterval(cdInterval);
 
     const lastBlock = `
         <div class="banner-last px-3 pb-3">
@@ -184,7 +202,6 @@ function renderBanner() {
         </div>`;
 
     let nextBlock = '';
-    const allRoundsDone = REG.rounds.every(r => isRoundComplete(r) || r.status === 'cancelled');
     if (next && !allRoundsDone) {
         let displayRound = next;
         let sess = nextSession(displayRound);
@@ -257,7 +274,7 @@ function renderBanner() {
         }
     }
 
-    document.getElementById('banner').innerHTML = `
+    banner.innerHTML = `
         <div class="px-3 pt-3">
             <div class="label banner-section-label">SEASON_PROGRESS &nbsp;&mdash;&nbsp; R${pad(current)} / R${pad(total)}</div>
             <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%"></div></div>
