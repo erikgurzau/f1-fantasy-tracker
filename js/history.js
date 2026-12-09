@@ -48,10 +48,10 @@ globalThis.renderHistory = function renderHistory() {
   const playerDetails = (player, index) => {
     const totalWins = playerRaceWins(player);
     const stats = [
-      { label: "FIRST_SEASON", value: firstRecorded(player), best: false },
+      { label: "ENTRY_SEASON", value: firstRecorded(player), best: false },
       { label: "CHAMPIONSHIP_WINS", value: player.titles, best: player.titles === bestValues.titles },
       { label: "AVG_PTS_SEASONS", value: player.averagePoints.toFixed(2), best: player.averagePoints === bestValues.averagePoints },
-      { label: "AVERAGE_POSITION", value: player.averagePosition.toFixed(2), best: player.averagePosition === bestValues.averagePosition },
+      { label: "AVG_POSITION", value: player.averagePosition.toFixed(2), best: player.averagePosition === bestValues.averagePosition },
       { label: "PODIUMS", value: player.podiums, best: player.podiums === bestValues.podiums },
       {
         label: "RACE_WINS",
@@ -489,11 +489,13 @@ globalThis.renderHistory = function renderHistory() {
         const isCompleted = !isNewest || (
           Number(season.year) === Number(REG.season) && isSeasonOver()
         );
+        const isLegacy = Number(season.year) < Number(REG.season);
         return `<button type="button" class="history-year-card${selected ? " active" : ""}${isCompleted ? " is-completed" : ""}"
             data-season-year="${escapeHtml(season.year)}" aria-pressed="${selected}">
             <span class="history-year-card-year">
               <span class="dot ${isCompleted ? "dot-completed" : "dot-current"}"></span>
               ${escapeHtml(season.year)}
+              ${isLegacy ? '<span class="history-year-card-legacy">LEGACY</span>' : ""}
             </span>
             <span class="history-year-card-winner">${champion ? escapeHtml(champion.code) : "NO_STANDINGS"}</span>
             ${champion ? `<span class="history-year-card-title text-muted">TITLE_NR_${titleOrdinalByYear.get(season.year)}</span>` : ""}

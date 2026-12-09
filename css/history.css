@@ -28,11 +28,12 @@
     border:1px solid var(--border); background:var(--bg-surface);
     color:var(--text-main); padding:.65rem .7rem .55rem;
     font:inherit; text-align:left; cursor:pointer;
-    transition:border-color .15s, background .15s;
+    transition:border-color .15s, background .15s, transform .15s;
 }
 .history-year-card:hover { background:var(--bg-hover); }
 .history-year-card.active {
     border-color:var(--accent); outline:2px solid var(--accent); outline-offset:-1px;
+    transform:scale(1.01);
 }
 .history-year-card.is-completed {
     position:relative; overflow:hidden; border-color:var(--pos);
@@ -46,6 +47,11 @@
 .history-year-card-year {
     display:flex; align-items:center; gap:.35rem;
     color:var(--text-muted); font-size:.68rem;
+}
+.history-year-card-legacy {
+    border:1px solid var(--neg); background:var(--neg);
+    color:#111314; padding:0 .2rem; margin-left:auto;
+    font-size:.52rem; font-weight:bold; line-height:1.4; letter-spacing:.04em;
 }
 .history-year-card-winner { font-size:1rem; font-weight:700; }
 .history-year-card-title { font-size:.6rem; }
