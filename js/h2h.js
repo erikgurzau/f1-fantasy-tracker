@@ -6,24 +6,34 @@ let h2hPlayerB = null;
 let h2hZoomCum = 'fit'; // 'fit' | '1x' | '2x' | 'max'
 let h2hZoomGap = 'fit';
 let h2hPosMode = 'general'; // 'general' | 'round'
+let h2hRenderContext = null;
+let h2hWrapId = 'h2h-wrap';
 
-function renderH2H() {
-    const wrap = document.getElementById('h2h-wrap');
+function renderH2H(context = null, wrapId = 'h2h-wrap') {
+    if (wrapId === 'h2h-wrap') h2hRenderContext = null;
+    else if (context) h2hRenderContext = context;
+    h2hWrapId = wrapId;
+    const wrap = document.getElementById(h2hWrapId);
     if (!wrap) return;
-    const players = league().players;
+    const players = h2hRenderContext?.players ?? league().players;
+    const doneRounds = h2hRounds();
+    if (!doneRounds.length) {
+        wrap.innerHTML = `<div class="stats-empty label">NO_DATA_YET</div>`;
+        return;
+    }
     if (players.length < 2) {
         wrap.innerHTML = `<div class="stats-empty label">NEED AT LEAST 2 PLAYERS</div>`;
         return;
     }
 
     // Default selection
-    if (!h2hPlayerA) h2hPlayerA = players[0].code;
-    if (!h2hPlayerB) h2hPlayerB = players[1].code;
+    if (!players.some(p => p.code === h2hPlayerA)) h2hPlayerA = players[0].code;
+    if (!players.some(p => p.code === h2hPlayerB) || h2hPlayerB === h2hPlayerA) {
+        h2hPlayerB = players.find(p => p.code !== h2hPlayerA)?.code ?? players[0].code;
+    }
 
     const pA = players.find(p => p.code === h2hPlayerA);
     const pB = players.find(p => p.code === h2hPlayerB);
-
-    const doneRounds = REG.rounds.filter(r => isRoundComplete(r) || isRoundPartial(r));
 
     wrap.innerHTML = `
         ${buildH2HSelector(players)}
@@ -31,7 +41,17 @@ function renderH2H() {
     `;
 }
 
+function h2hPlayers() { return h2hRenderContext?.players ?? league().players; }
+function h2hRounds() {
+    const rounds = h2hRenderContext?.rounds ?? REG.rounds;
+    return rounds.filter(r => h2hRenderContext
+        ? (h2hRenderContext.isRoundComplete(r) || h2hRenderContext.isRoundPartial(r))
+        : (isRoundComplete(r) || isRoundPartial(r)));
+}
+
 function buildH2HSelector(players) {
+    const ddA = `h2h-dd-a-${h2hWrapId}`;
+    const ddB = `h2h-dd-b-${h2hWrapId}`;
     function dropdownOpts(list, selectedCode, slot) {
         return list.map(p => `
             <div class="h2h-opt${p.code === selectedCode ? ' h2h-opt--active' : ''}"
@@ -50,8 +70,8 @@ function buildH2HSelector(players) {
         <div class="h2h-selector">
             <div class="h2h-selector-player">
                 <div class="label mb-1 accent">PLAYER A</div>
-                <div class="h2h-dropdown" id="h2h-dd-a">
-                    <button class="h2h-dd-btn" onclick="toggleH2HDropdown('h2h-dd-a')">
+                <div class="h2h-dropdown" id="${ddA}">
+                    <button class="h2h-dd-btn" onclick="toggleH2HDropdown('${ddA}')">
                         <span>${pA ? pA.code : '—'}</span>
                         <span class="h2h-opt-name muted">${pA ? pA.name : ''}</span>
                         <i class="bi bi-chevron-down h2h-dd-chevron"></i>
@@ -62,8 +82,8 @@ function buildH2HSelector(players) {
             <div class="h2h-vs pt-4">VS</div>
             <div class="h2h-selector-player">
                 <div class="label mb-1 warn">PLAYER B</div>
-                <div class="h2h-dropdown" id="h2h-dd-b">
-                    <button class="h2h-dd-btn" onclick="toggleH2HDropdown('h2h-dd-b')">
+                <div class="h2h-dropdown" id="${ddB}">
+                    <button class="h2h-dd-btn" onclick="toggleH2HDropdown('${ddB}')">
                         <span>${pB ? pB.code : '—'}</span>
                         <span class="h2h-opt-name muted">${pB ? pB.name : ''}</span>
                         <i class="bi bi-chevron-down h2h-dd-chevron"></i>
@@ -92,17 +112,17 @@ document.addEventListener('click', e => {
 function setH2HPlayer(slot, code) {
     if (slot === 'A') h2hPlayerA = code;
     else              h2hPlayerB = code;
-    renderH2H();
+    renderH2H(h2hRenderContext, h2hWrapId);
 }
 
 function setH2HZoom(chart, level) {
     if (chart === 'cum') h2hZoomCum = level;
     else                 h2hZoomGap = level;
     // Re-render only the content section, not the whole selector
-    const pA = league().players.find(p => p.code === h2hPlayerA);
-    const pB = league().players.find(p => p.code === h2hPlayerB);
-    const doneRounds = REG.rounds.filter(r => isRoundComplete(r) || isRoundPartial(r));
-    const wrap = document.getElementById('h2h-wrap');
+    const pA = h2hPlayers().find(p => p.code === h2hPlayerA);
+    const pB = h2hPlayers().find(p => p.code === h2hPlayerB);
+    const doneRounds = h2hRounds();
+    const wrap = document.getElementById(h2hWrapId);
     if (!wrap || !pA || !pB) return;
     // Only replace the content div, keep selector intact
     const content = wrap.querySelector('.h2h-content');
@@ -111,10 +131,10 @@ function setH2HZoom(chart, level) {
 
 function setH2HPosMode(mode) {
     h2hPosMode = mode;
-    const pA = league().players.find(p => p.code === h2hPlayerA);
-    const pB = league().players.find(p => p.code === h2hPlayerB);
-    const doneRounds = REG.rounds.filter(r => isRoundComplete(r) || isRoundPartial(r));
-    const wrap = document.getElementById('h2h-wrap');
+    const pA = h2hPlayers().find(p => p.code === h2hPlayerA);
+    const pB = h2hPlayers().find(p => p.code === h2hPlayerB);
+    const doneRounds = h2hRounds();
+    const wrap = document.getElementById(h2hWrapId);
     if (!wrap || !pA || !pB) return;
     const content = wrap.querySelector('.h2h-content');
     if (content) content.outerHTML = `<div class="h2h-content">${buildH2HContent(pA, pB, doneRounds)}</div>`;
@@ -122,7 +142,7 @@ function setH2HPosMode(mode) {
 
 function buildH2HContent(pA, pB, rounds) {
     if (!rounds.length) {
-        return `<div class="stats-empty label">NO DATA YET</div>`;
+        return `<div class="stats-empty label">NO_DATA_YET</div>`;
     }
 
     const COL_A = '#58a6ff';
@@ -304,7 +324,7 @@ function buildH2HGapChart(pA, pB, rounds, colA, colB) {
 
 // ── Standing position per round (rank across ALL players) ──
 function computeRoundRanks(rounds) {
-    const allPlayers = league().players;
+    const allPlayers = h2hPlayers();
     const cum = {};
     allPlayers.forEach(p => { cum[p.code] = 0; });
     const ranksByCode = {};
@@ -321,7 +341,7 @@ function computeRoundRanks(rounds) {
 
 function buildH2HPositionChart(pA, pB, rounds, colA, colB) {
     if (!rounds.length) return '';
-    const totalPlayers = league().players.length;
+    const totalPlayers = h2hPlayers().length;
     const ranks   = h2hPosMode === 'round' ? computeRoundOnlyRanks(rounds) : computeRoundRanks(rounds);
     const seriesA = ranks[pA.code].map(x => x.rank);
     const seriesB = ranks[pB.code].map(x => x.rank);
@@ -417,7 +437,7 @@ function buildH2HPositionChart(pA, pB, rounds, colA, colB) {
 
 // ── Round-only position (rank within that single round's results) ──
 function computeRoundOnlyRanks(rounds) {
-    const allPlayers = league().players;
+    const allPlayers = h2hPlayers();
     const ranksByCode = {};
     allPlayers.forEach(p => { ranksByCode[p.code] = []; });
 

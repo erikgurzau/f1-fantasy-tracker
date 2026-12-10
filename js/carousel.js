@@ -1,57 +1,43 @@
 // ── CAROUSEL ──────────────────────────────────────────────
 // Depends on: common.js
 
+function buildRaceCard(r, status, isSelected = false, options = {}) {
+    const dotMap = {
+        completed: 'dot-completed', current: 'dot-current', upcoming: 'dot-upcoming', cancelled: 'dot-cancelled',
+    };
+    const classes = [
+        'race-card',
+        status === 'completed' ? 'is-done' : '',
+        status === 'current' ? 'is-current' : '',
+        status === 'cancelled' ? 'is-cancelled' : '',
+        isSelected ? 'active' : '',
+    ].filter(Boolean).join(' ');
+    const overlay = status === 'completed'
+        ? '<div class="rc-overlay-done"></div>'
+        : status === 'cancelled' ? '<div class="rc-overlay-cancelled"></div>' : '';
+    const attribute = options.dataAttribute ?? 'data-round-id';
+    const role = options.role ? ` role="${options.role}"` : '';
+    const tabindex = options.tabindex != null ? ` tabindex="${options.tabindex}"` : '';
+    const click = options.onClick ? ` onclick="${options.onClick}"` : '';
+
+    return `<div class="${classes}" ${attribute}="${r.id}"${role}${tabindex}${click}>
+        ${overlay}
+        <div class="rc-round"><div class="rc-round-left"><span class="dot ${dotMap[status] ?? 'dot-upcoming'}"></span><span>R${pad(r.n)}</span></div>
+            ${r.fmt === 'spr' ? '<span class="rc-spr-badge">SPRINT</span>' : ''}</div>
+        <div class="rc-flag"><img src="https://flagcdn.com/w40/${r.cc ?? 'un'}.png" alt="${r.name}" loading="lazy"></div>
+        <div class="rc-name text-uppercase">${r.name}</div>
+        <div class="rc-date">${r.date}</div>
+        <div class="rc-status ${status}">${status}</div>
+    </div>`;
+}
+
 function renderCarousel() {
     const el     = document.getElementById('carousel');
-    const dotMap = {
-        completed: 'dot-completed',
-        current:   'dot-current',
-        upcoming:  'dot-upcoming',
-        cancelled: 'dot-cancelled',
-    };
-    const stLabel = {
-        completed: 'COMPLETED',
-        current:   'CURRENT',
-        upcoming:  'UPCOMING',
-        cancelled: 'CANCELLED',
-    };
-
-    el.innerHTML = REG.rounds.map(r => {
-        const status  = getRoundStatus(r);
-        const isSel   = r.id === selectedRound;
-        const cc      = r.cc ?? 'un';
-        const classes = [
-            'race-card',
-            status === 'completed' ? 'is-done'      : '',
-            status === 'current'   ? 'is-current'   : '',
-            status === 'cancelled' ? 'is-cancelled' : '',
-            isSel                  ? 'active'       : '',
-        ].filter(Boolean).join(' ');
-
-        const overlay = status === 'completed'
-            ? `<div class="rc-overlay-done"></div>`
-            : status === 'cancelled'
-            ? `<div class="rc-overlay-cancelled"></div>`
-            : '';
-
-        return `
-            <div class="${classes}" data-round-id="${r.id}" onclick="selectRace('${r.id}')">
-                ${overlay}
-                <div class="rc-round">
-                    <div class="rc-round-left">
-                        <span class="dot ${dotMap[status] ?? 'dot-upcoming'}"></span>
-                        <span>R${pad(r.n)}</span>
-                    </div>
-                    ${r.fmt === 'spr' ? '<span class="rc-spr-badge">SPRINT</span>' : ''}
-                </div>
-                <div class="rc-flag">
-                    <img src="https://flagcdn.com/w40/${cc}.png" alt="${r.name}" loading="lazy">
-                </div>
-                <div class="rc-name text-uppercase">${r.name}</div>
-                <div class="rc-date">${r.date}</div>
-                <div class="rc-status ${status}">${status}</div>
-            </div>`;
-    }).join('');
+    el.innerHTML = REG.rounds.map(r =>
+        buildRaceCard(r, getRoundStatus(r), r.id === selectedRound, {
+            onClick: `selectRace('${r.id}')`,
+        })
+    ).join('');
 
     setTimeout(() => {
         const active = el.querySelector('.active');

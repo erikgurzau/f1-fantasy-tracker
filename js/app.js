@@ -56,6 +56,7 @@ function switchAppView(view) {
         renderHistory();
         historyRendered = true;
     }
+    if (!showHistory && tabRendered.stats) renderStats();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 

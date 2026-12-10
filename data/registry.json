@@ -64,6 +64,9 @@
         {"id":"qatar","n":22,"name":"Qatar","cc":"qa","date":"27-29 Nov","fmt":"std","sessions":{"fp1":"2026-11-27T14:30+01:00","fp2":"2026-11-27T18:00+01:00","fp3":"2026-11-28T14:30+01:00","q":"2026-11-28T18:00+01:00","r":"2026-11-29T17:00+01:00"}},
         {"id":"abu-dhabi","n":23,"name":"Abu Dhabi","cc":"ae","date":"4-6 Dec","fmt":"std","sessions":{"fp1":"2026-12-04T10:30+01:00","fp2":"2026-12-04T14:00+01:00","fp3":"2026-12-05T11:30+01:00","q":"2026-12-05T15:00+01:00","r":"2026-12-06T14:00+01:00"}}
     ],
+    "transfers":[
+        {"round":"brazil","constructor":"HAA","out":"OCO","in":"CAM"}
+    ],
     "championships":[
         {
             "key":"predestinati","name":"PREDESTINATI",
@@ -71,7 +74,7 @@
                 {"code":"ERI","name":"Kebab Creatine Team","team":{"constructors":["MCL","FER"],"captain":"ANT","drivers":["BOR","COL","PER","BOT"]}},
                 {"code":"PIE","name":"Next Year Since 2008","team":{"constructors":["FER","HAA"],"captain":"LEC","drivers":["PIA","BEA","HUL","LAW"]}},
                 {"code":"AMA","name":"Aman's Siumm 60M Scuderia","team":{"constructors":["FER","VRB"],"captain":"LEC","drivers":["VER","BEA","LAW","PER"]}},
-                {"code":"LOR","name":"PowerBank Mercedes 2026","team":{"constructors":["MER","VRB"],"captain":"RUS","drivers":["GAS","SAI","OCO","BOT"]},"transfers":[{"round":"brazil","out":"OCO","in":"CAM"}]}
+                {"code":"LOR","name":"PowerBank Mercedes 2026","team":{"constructors":["MER","VRB"],"captain":"RUS","drivers":["GAS","SAI","OCO","BOT"]}}
             ]
         },
         {

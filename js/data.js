@@ -23,6 +23,10 @@ async function loadData() {
 function latestPrice(code, type) {
     let price = null;
     for (const r of REG.rounds) {
+        if (type === 'drivers') {
+            const transferPrice = transferPriceAtRound(code, r.id, REG.rounds, REG.transfers);
+            if (transferPrice != null) price = transferPrice;
+        }
         const rd = RESULTS[r.id]; if (!rd) continue;
         const entry = rd[type]?.[code];
         if (entry?.price != null) price = entry.price;
@@ -30,41 +34,25 @@ function latestPrice(code, type) {
     return price;
 }
 
-// Transfers: p.team in registry is the STARTING team; p.transfers is an optional list of
-// { round, out, in } (effective from `round` included) or { round, captain } (captain swap).
-function applyTransfer(team, t) {
-    const next = { captain: team.captain, drivers: [...team.drivers], constructors: [...team.constructors] };
-    if (t.captain && !t.out) {
-        const i = next.drivers.indexOf(t.captain);
-        if (i >= 0) next.drivers[i] = next.captain;
-        next.captain = t.captain;
-        return next;
-    }
-    if (next.captain === t.out) next.captain = t.in;
-    else if (next.drivers.includes(t.out)) next.drivers[next.drivers.indexOf(t.out)] = t.in;
-    else if (next.constructors.includes(t.out)) next.constructors[next.constructors.indexOf(t.out)] = t.in;
-    return next;
-}
-
+// Season transfers apply globally to every fantasy roster holding the outgoing driver.
 function teamAtRound(startTeam, transfers, roundIdx) {
-    return transfers.reduce((team, t) =>
-        REG.rounds.findIndex(r => r.id === t.round) <= roundIdx ? applyTransfer(team, t) : team, startTeam);
+    const round = REG.rounds[roundIdx];
+    return round ? fantasyTeamAtRound(startTeam, transfers, round.id, REG.rounds) : startTeam;
 }
 
 function precompute() {
     REG.championships.forEach(champ => {
         const players = champ.players.map(pl => {
             const startTeam = pl.team;
-            const transfers = [...(pl.transfers ?? [])]
-                .sort((a, b) => REG.rounds.findIndex(r => r.id === a.round) - REG.rounds.findIndex(r => r.id === b.round));
-            const p = { ...pl, startTeam, transfers, team: teamAtRound(startTeam, transfers, REG.rounds.length - 1) };
+            const seasonTransfers = REG.transfers ?? [];
+            const p = { ...pl, startTeam, team: teamAtRound(startTeam, seasonTransfers, REG.rounds.length - 1) };
             const rounds = {};
             const outPts = {}; // points earned by pieces no longer in the current team
             let totalPts = 0, totalExp = 0;
 
             REG.rounds.forEach((r, ri) => {
                 const rd = RESULTS[r.id]; if (!rd) return;
-                const team = teamAtRound(startTeam, transfers, ri);
+                const team = teamAtRound(startTeam, seasonTransfers, ri);
                 let rPts = 0, rExp = 0;
                 const dBrk = {}, cBrk = {};
 

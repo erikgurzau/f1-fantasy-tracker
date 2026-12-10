@@ -8,7 +8,9 @@ globalThis.HistoryModel = {
     const normalizeStandings = (standings) =>
       standings
         .map((standing, index) => ({ standing, index }))
-        .filter(({ standing }) => Number.isFinite(standing.points))
+        .filter(({ standing }) =>
+          Number.isFinite(standing.points) || Boolean(standing.roster)
+        )
         .sort((a, b) =>
           b.standing.points - a.standing.points || a.index - b.index
         )
@@ -18,7 +20,6 @@ globalThis.HistoryModel = {
           points: standing.points,
           rank: index + 1,
           ...(standing.roster ? { roster: standing.roster } : {}),
-          ...(standing.transfers ? { transfers: standing.transfers } : {}),
         }));
 
     for (const [yearText, yearData] of Object.entries(historyData ?? {})) {
@@ -51,9 +52,6 @@ globalThis.HistoryModel = {
         const name = player.name || (isActiveYear ? live?.name : undefined);
         if (name) standing.name = name;
         if (roster) standing.roster = roster;
-        const transfers = player.transfers
-          || (isActiveYear ? live?.transfers : undefined);
-        if (transfers) standing.transfers = transfers;
         standings.push(standing);
       }
 
@@ -67,7 +65,6 @@ globalThis.HistoryModel = {
           if (live.name) standing.name = live.name;
           const roster = live.roster || live.team;
           if (roster) standing.roster = roster;
-          if (live.transfers) standing.transfers = live.transfers;
           standings.push(standing);
         }
       }
@@ -77,6 +74,12 @@ globalThis.HistoryModel = {
         key: championship.key,
         name: championship.name,
         standings: normalizeStandings(standings),
+        rounds: year === activeYear
+          ? (currentSeason?.rounds ?? yearData.rounds ?? [])
+          : (yearData.rounds ?? []),
+        transfers: year === activeYear
+          ? (currentSeason?.transfers ?? yearData.transfers ?? [])
+          : (yearData.transfers ?? []),
       };
       if (yearData.drivers) season.drivers = yearData.drivers;
       if (yearData.constructors) season.constructors = yearData.constructors;
@@ -99,13 +102,14 @@ globalThis.HistoryModel = {
             ? player.roster
             : (player.team ? player.team : undefined);
           if (roster) standing.roster = roster;
-          if (player.transfers) standing.transfers = player.transfers;
           return standing;
         });
         const season = {
           year: currentSeason.year,
           key: championshipKey,
           standings: normalizeStandings(standings),
+          rounds: currentSeason.rounds ?? [],
+          transfers: currentSeason.transfers ?? [],
         };
         const yearData = historyData?.[String(currentSeason.year)];
         if (yearData?.drivers) season.drivers = yearData.drivers;
@@ -120,6 +124,8 @@ globalThis.HistoryModel = {
       b.year - a.year
     );
 
+    let bestRound = null;
+    let bestWinStreak = null;
     for (const season of seasons) {
       const points = pointsByYear[String(season.year)];
       if (!points) continue;
@@ -129,9 +135,6 @@ globalThis.HistoryModel = {
         return round && typeof round === "object" &&
           (round.drivers || round.constructors);
       });
-      const roundIndexById = new Map(
-        roundIds.map((roundId, index) => [roundId, index])
-      );
       const standingsWithTeams = season.standings.filter((standing) =>
         standing.roster &&
         Array.isArray(standing.roster.drivers) &&
@@ -146,34 +149,19 @@ globalThis.HistoryModel = {
           constructors: [...standing.roster.constructors],
         },
       ]));
-      const appliedTransfers = new Map(
-        standingsWithTeams.map((standing) => [standing.code, new Set()])
-      );
       const wins = new Map(standingsWithTeams.map((standing) => [
         standing.code,
         0,
       ]));
+      const calculatedPoints = new Map(standingsWithTeams.map((standing) => [
+        standing.code,
+        0,
+      ]));
+      const winStreaks = new Map(standingsWithTeams.map((standing) => [
+        standing.code,
+        { length: 0, startRound: null },
+      ]));
       const prices = { drivers: {}, constructors: {} };
-
-      const applyRosterTransfer = (team, transfer) => {
-        const next = {
-          captain: team.captain,
-          drivers: [...team.drivers],
-          constructors: [...team.constructors],
-        };
-        if (transfer.captain && !transfer.out) {
-          const index = next.drivers.indexOf(transfer.captain);
-          if (index >= 0) next.drivers[index] = next.captain;
-          next.captain = transfer.captain;
-        } else if (next.captain === transfer.out) {
-          next.captain = transfer.in;
-        } else if (next.drivers.includes(transfer.out)) {
-          next.drivers[next.drivers.indexOf(transfer.out)] = transfer.in;
-        } else if (next.constructors.includes(transfer.out)) {
-          next.constructors[next.constructors.indexOf(transfer.out)] = transfer.in;
-        }
-        return next;
-      };
 
       const roundScore = (team, round) => {
         let score = 0;
@@ -188,22 +176,26 @@ globalThis.HistoryModel = {
         return score;
       };
 
-      roundIds.forEach((roundId, roundIndex) => {
+      const seasonRounds = season.rounds
+        ?? roundIds.map((id) => ({ id }));
+      const roundById = new Map(seasonRounds.map((round, index) => [
+        round.id,
+        { ...round, n: round.n ?? index + 1 },
+      ]));
+      roundIds.forEach((roundId) => {
         const round = points[roundId];
         for (const standing of standingsWithTeams) {
-          const transfers = standing.transfers ?? [];
-          const applied = appliedTransfers.get(standing.code);
-          transfers.forEach((transfer, index) => {
-            const effectiveIndex = roundIndexById.get(transfer.round);
-            if (!applied.has(index) && effectiveIndex != null &&
-                effectiveIndex <= roundIndex) {
-              teams.set(
-                standing.code,
-                applyRosterTransfer(teams.get(standing.code), transfer)
-              );
-              applied.add(index);
-            }
-          });
+          teams.set(standing.code, fantasyTeamAtRound(
+            standing.roster,
+            season.transfers,
+            roundId,
+            seasonRounds,
+          ));
+        }
+
+        for (const code of Object.keys(season.drivers ?? {})) {
+          const transferPrice = transferPriceAtRound(code, roundId, seasonRounds, season.transfers);
+          if (transferPrice != null) prices.drivers[code] = transferPrice;
         }
 
         if (round.updated_to !== "r") return;
@@ -221,13 +213,75 @@ globalThis.HistoryModel = {
           code: standing.code,
           points: roundScore(teams.get(standing.code), round),
         }));
+        scores.forEach((entry) => {
+          calculatedPoints.set(
+            entry.code,
+            calculatedPoints.get(entry.code) + entry.points,
+          );
+        });
         const highestScore = Math.max(...scores.map((entry) => entry.points));
-        scores.filter((entry) => entry.points === highestScore)
-          .forEach((winner) => wins.set(winner.code, wins.get(winner.code) + 1));
+        const roundMeta = roundById.get(roundId) ?? { id: roundId, n: roundIds.indexOf(roundId) + 1 };
+        const roundWinners = scores.filter((entry) => entry.points === highestScore);
+        roundWinners.forEach((winner) => {
+          wins.set(winner.code, wins.get(winner.code) + 1);
+        });
+
+        roundWinners.forEach((winner) => {
+          const streak = winStreaks.get(winner.code);
+          if (streak.length === 0) streak.startRound = roundMeta;
+          streak.length++;
+          const candidate = {
+            code: winner.code,
+            year: season.year,
+            length: streak.length,
+            startRound: streak.startRound,
+            endRound: roundMeta,
+          };
+          if (!bestWinStreak || candidate.length > bestWinStreak.length) {
+            bestWinStreak = { length: candidate.length, leaders: [candidate] };
+          } else if (candidate.length === bestWinStreak.length &&
+              !bestWinStreak.leaders.some((leader) =>
+                leader.code === candidate.code &&
+                leader.year === candidate.year &&
+                leader.startRound.id === candidate.startRound.id &&
+                leader.endRound.id === candidate.endRound.id
+              )) {
+            bestWinStreak.leaders.push(candidate);
+          }
+        });
+        scores.forEach((score) => {
+          if (score.points === highestScore) return;
+          winStreaks.set(score.code, { length: 0, startRound: null });
+        });
+
+        roundWinners.forEach((winner) => {
+          const candidate = {
+            code: winner.code,
+            year: season.year,
+            round: roundMeta,
+          };
+          if (!bestRound || winner.points > bestRound.points) {
+            bestRound = { points: winner.points, leaders: [candidate] };
+          } else if (winner.points === bestRound.points &&
+              !bestRound.leaders.some((leader) =>
+                leader.code === candidate.code &&
+                leader.year === candidate.year &&
+                leader.round.id === candidate.round.id
+              )) {
+            bestRound.leaders.push(candidate);
+          }
+        });
       });
 
       season.standings.forEach((standing) => {
+        if (calculatedPoints.has(standing.code)) {
+          standing.points = calculatedPoints.get(standing.code);
+        }
         standing.wins = wins.get(standing.code) ?? null;
+      });
+      season.standings.sort((a, b) => b.points - a.points || a.rank - b.rank);
+      season.standings.forEach((standing, index) => {
+        standing.rank = index + 1;
       });
       season.prices = prices;
       season.finalRosters = Object.fromEntries(teams);
@@ -439,6 +493,8 @@ globalThis.HistoryModel = {
       longestStreak,
       longestPodiumStreak,
       singleSeasonRaceWins,
+      bestWinStreak,
+      bestRound,
     };
   },
 };

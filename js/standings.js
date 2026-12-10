@@ -1,9 +1,85 @@
 // ── STANDINGS ─────────────────────────────────────────────
 // Depends on: common.js, data.js
 
-function renderStandings() {
+function sortDriverCodesByPrice(codes, getPrice) {
+    return [...codes].sort((a, b) => {
+        const priceA = Number(getPrice(a));
+        const priceB = Number(getPrice(b));
+        return (Number.isFinite(priceB) ? priceB : 0) -
+            (Number.isFinite(priceA) ? priceA : 0) ||
+            codes.indexOf(a) - codes.indexOf(b);
+    });
+}
+
+function renderTeamNameSection(name) {
+    const value = String(name ?? '').trim();
+    if (!value) return '';
+    const safeValue = value
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    return `<div class="standings-team-name">
+        <div class="label">NAME_TEAM</div>
+        <button type="button" class="standings-team-name-button" aria-expanded="false" onclick="toggleTeamNameTooltip(this)">
+            <span class="standings-team-name-text">${safeValue}</span>
+            <span class="standings-team-name-tooltip" role="tooltip">${safeValue}</span>
+        </button>
+    </div>`;
+}
+
+function toggleTeamNameTooltip(button) {
+    const wasOpen = button.classList.contains('open');
+    document.querySelectorAll('.standings-team-name-button.open').forEach(item => {
+        item.classList.remove('open');
+        item.setAttribute('aria-expanded', 'false');
+    });
+    if (!wasOpen) {
+        button.classList.add('open');
+        button.setAttribute('aria-expanded', 'true');
+    }
+}
+
+function renderStandings(context = null, targetId = 'standings-wrap') {
+    if (context) {
+        const wrap = document.getElementById(targetId);
+        if (!wrap) return;
+        const players = context.players ?? [];
+        const leaderPoints = players[0]?.points ?? 0;
+        const escapeHtml = value => String(value ?? '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        const rows = players.map((p, i) => {
+            const isLeader = p.rank === 1;
+            const detailId = context.detailIds?.[p.code];
+            const pointsGap = p.points - leaderPoints;
+            const gapHtml = isLeader
+                ? '<span class="pos gap-leader">LEADER</span>'
+                : `<span class="neg">${pointsGap}</span>`;
+            const detailHtml = p.detailHtml ?? '';
+            return `<div class="standings-row${isLeader ? ' standings-row--leader' : ''}">
+                <div class="standings-main${detailId ? ' history-standing-main--expand' : ''}"
+                    data-player-code="${escapeHtml(p.code)}"
+                    ${detailId ? `role="button" tabindex="0" aria-expanded="false" aria-controls="${escapeHtml(detailId)}" aria-label="Show roster details for ${escapeHtml(p.code)}"` : ''}>
+                    <div class="s-rank-wrap"><div class="s-rank">${escapeHtml(p.rank)}</div></div>
+                    <div class="s-name"><div class="s-name-inner"><div class="s-code">${escapeHtml(p.code)}</div>${p.name ? `<div class="s-player-name">${escapeHtml(p.name)}</div>` : ''}</div></div>
+                    <div class="s-pts${isLeader ? ' leader-pts' : ''}">${escapeHtml(p.points)}</div>
+                    <div class="s-wins">${escapeHtml(p.wins ?? '—')}</div>
+                    <div class="s-gap">${gapHtml}</div>
+                    ${detailId ? '<i class="bi bi-chevron-down s-chevron ms-2"></i>' : ''}
+                </div>
+                ${detailHtml}
+            </div>`;
+        }).join('');
+        wrap.innerHTML = `<div class="b">
+            <div class="standings-header">
+                <div class="label text-center">#</div><div class="label">PLAYER</div>
+                <div class="label text-right">PTS</div><div class="label text-right">W</div>
+                <div class="label text-right">GAP</div>
+            </div>${rows}
+        </div>`;
+        return;
+    }
     const players = league().players;
-    const wrap    = document.getElementById('standings-wrap');
+    const wrap    = document.getElementById(targetId);
 
     // ── Compute previous-round rank ───────────────────────
     const doneRounds = REG.rounds.filter(r => RESULTS[r.id]);
@@ -47,7 +123,7 @@ function renderStandings() {
         const rankClass = prevRankMap[p.code] == null ? '' : (prevRankMap[p.code] - p.rank > 0 ? ' pos' : prevRankMap[p.code] - p.rank < 0 ? ' neg' : '');
 
         const allDrivers = [p.team.captain, ...p.team.drivers];
-        const dRows      = buildRosterRows(allDrivers, 'drivers', p);
+        const dRows      = buildRosterRows(allDrivers, 'drivers', p, selectedRound);
         const cRows      = buildRosterRows(p.team.constructors, 'constructors', p);
         const transferRows = buildTransferRows(p);
 
@@ -94,6 +170,7 @@ function renderStandings() {
                     <i class="bi bi-chevron-down s-chevron ms-2"></i>
                 </div>
                 <div class="standings-detail" id="sd-${p.code}">
+                    ${renderTeamNameSection(p.name)}
                     <div class="hub-row price-row hub-row-hd">
                         <div>DRIVER</div><div>INIT</div><div>CURR</div>
                     </div>
@@ -113,46 +190,23 @@ function renderStandings() {
 }
 
 function buildTransferRows(p) {
-    const moves = p.transfers?.filter(t => t.out) ?? [];
-    if (!moves.length) return '';
-    const tag = (code) => {
-        const isDrv = !!REG.drivers[code];
-        const con   = isDrv ? (REG.drivers[code].constructor ?? 'cad').toLowerCase() : code.toLowerCase();
-        return `<div class="driver-tag" style="border-color:var(--${con})">${code}</div>`;
-    };
-    const rows = moves.map(t => {
-        const rnd = REG.rounds.find(r => r.id === t.round);
-        const rndHtml = rnd
-            ? `<img src="https://flagcdn.com/w40/${rnd.cc ?? 'un'}.png" width="16" height="11" class="flag-inline me-1">R${rnd.n}`
-            : '';
-        return `
-        <div class="hub-row price-row">
-            <div class="d-flex align-items-center">${tag(t.out)}<i class="bi bi-arrow-down-short neg ms-1"></i><span class="neg diff-small">OUT</span></div>
-            <div class="d-flex align-items-center justify-content-end">${tag(t.in)}<i class="bi bi-arrow-up-short pos ms-1"></i><span class="pos diff-small">IN</span></div>
-            <div class="d-flex align-items-center justify-content-end">${rndHtml}</div>
-        </div>`;
-    }).join('');
-    return `
-        <div class="hub-row price-row hub-row-hd detail-section-sep">
-            <div>TRANSFERS</div><div></div><div class="text-end">ROUND</div>
-        </div>${rows}`;
+    const moves = fantasyTransfersForTeam(p.startTeam ?? p.team, REG.transfers, REG.rounds)
+        .filter(t => t.out || t.in);
+    return renderTransferRowsHtml(moves, REG.transfers, REG.rounds, REG.drivers);
 }
 
-// Roster after applying every transfer (same slot: out → in)
+// p.team already includes every applicable global transfer.
 function activeRoster(codes, p) {
-    return codes.map(c => {
-        let cur = c;
-        for (const t of p.transfers ?? []) if (t.out === cur && t.in) cur = t.in;
-        return cur;
-    });
+    return codes;
 }
 
 // Price rows for a list of drivers/constructors. A transferred-out code gets a
 // red OUT arrow; its replacement is listed right below it with a green IN arrow.
 // Works whether `codes` is the original team (…OCO…) or already the post-transfer
 // one (…CAM…): in both cases the OUT driver is shown followed by its replacement.
-function buildRosterRows(codes, type, p) {
-    const transfers = (p.transfers ?? []).filter(t => t.out && t.in);
+function buildRosterRows(codes, type, p, roundId = selectedRound) {
+    const transfers = fantasyTransfersForTeam(p.startTeam ?? p.team, REG.transfers, REG.rounds)
+        .filter(t => t.out && t.in);
     const seen = new Set();
     let html = '';
 
@@ -171,25 +225,36 @@ function buildRosterRows(codes, type, p) {
         if (seen.has(code)) return;
         seen.add(code);
         const next = transfers.filter(t => t.out === code);
-        html += buildPriceRow(code, type, code === p.team.captain, { isIn, isOut: next.length > 0 });
+        const incomingTransfer = isIn ? transfers.find(t => t.in === code) : null;
+        html += buildPriceRow(code, type, code === p.team.captain, {
+            isIn, isOut: next.length > 0, roundId, constructor: incomingTransfer?.constructor,
+            acquisitionPrice: incomingTransfer ? transferEntryPrice(code, transfers, REG.rounds, RESULTS) : null,
+        });
         next.forEach(t => emit(t.in, true));
     };
-    codes.forEach(c => emit(rootOf(c), false));
+    const orderedCodes = type === 'drivers'
+        ? sortDriverCodesByPrice(codes, code =>
+            latestPrice(code, type) ?? REG.drivers[code]?.init_price ?? 0)
+        : codes;
+    orderedCodes.forEach(c => emit(rootOf(c), false));
     return html;
 }
 
 function buildPriceRow(code, type, isCap, flags = {}) {
     const reg   = type === 'drivers' ? REG.drivers[code] : REG.constructors[code];
     if (!reg) return '';
-    const con   = type === 'drivers' ? reg.constructor.toLowerCase() : code.toLowerCase();
-    const initP = reg.init_price ?? 0;
+    const constructor = type === 'drivers' ? (flags.constructor ?? reg.constructor) : code;
+    const border = constructor ? `var(--${constructor.toLowerCase()})` : 'var(--border)';
+    const initP = flags.isIn
+        ? (flags.acquisitionPrice ?? reg.init_price ?? 0)
+        : (reg.init_price ?? 0);
     const currP = latestPrice(code, type) ?? initP;
     const diff  = currP - initP;
     const arrows = (flags.isIn  ? '<i class="bi bi-arrow-up-short pos ms-1"></i><span class="pos diff-small">IN</span>'    : '')
                  + (flags.isOut ? '<i class="bi bi-arrow-down-short neg ms-1"></i><span class="neg diff-small">OUT</span>' : '');
     return `
         <div class="hub-row price-row">
-            <div class="driver-tag" style="border-color:var(--${con})">
+            <div class="driver-tag" style="border-color:${border}">
                 ${code}${isCap ? '<span class="x2">X2</span>' : ''}${arrows}
             </div>
             <div>${initP.toFixed(1)}M</div>

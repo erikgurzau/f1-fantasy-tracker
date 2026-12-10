@@ -12,7 +12,7 @@
     --warn:       #e3b341;
     --mer:#27F4D2; --fer:#E8002D; --red:#3333ff; --mcl:#FF8000;
     --alp:#ff87bc; --ast:#358C75; --haa:#cccccc; --wil:#005aff;
-    --vrb:#6692ff; --aud:#f54418; --cad:#888888;
+    --vrb:#6692ff; --aud:#f54418; --cad:#888888; --kck:#00E701;
 }
 
 /* ── RESET ───────────────────────────────────────────────── */
@@ -92,6 +92,7 @@ body { background:var(--bg-base); color:var(--text-main); padding-bottom:0; font
     display:grid; grid-template-columns:1fr auto 74px;
     gap:.5rem; align-items:center; padding:.2rem 0; font-size:.92rem;
 }
+.card-db .summary--pts-only { grid-template-columns:1fr 74px; }
 .card-header-row   { display:flex; justify-content:space-between; align-items:flex-start; }
 .card-header-left  { min-width:0; flex:1; }
 .card-header-right { text-align:right; flex-shrink:0; }

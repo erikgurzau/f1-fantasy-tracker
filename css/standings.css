@@ -36,6 +36,25 @@
 /* accordion detail */
 .standings-detail      { display:none; padding:.85rem 1rem; border-top:1px solid var(--border); background:var(--bg-surface); }
 .standings-detail.open { display:block; }
+.standings-team-name {
+    position:relative; margin-bottom:.65rem; padding-bottom:.55rem;
+    border-bottom:1px solid var(--border); font-size:.75rem;
+}
+.standings-team-name .label { font-size:.75rem; }
+.standings-team-name-button {
+    position:relative; display:block; width:100%; padding:0; border:0;
+    background:none; color:var(--text-main); font:inherit; font-size:.75rem; text-align:left; cursor:pointer;
+}
+.standings-team-name-text {
+    display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.standings-team-name-tooltip {
+    display:none; position:absolute; z-index:5; top:calc(100% + .35rem); left:0;
+    max-width:min(100%, 28rem); padding:.45rem .6rem;
+    border:1px solid var(--border); background:var(--bg-base); color:var(--text-main);
+    box-shadow:0 4px 12px rgba(0,0,0,.25); white-space:normal; overflow-wrap:anywhere;
+}
+.standings-team-name-button.open .standings-team-name-tooltip { display:block; }
 .detail-section-sep    { margin-top:.5rem; padding-top:.5rem; border-top:1px solid var(--border); }
 .price-curr-cell       { display:flex; align-items:center; justify-content:flex-end; gap:.35rem; }
 
@@ -47,7 +66,7 @@
 .detail-total-col              { text-align:right; }
 .detail-total-col:first-child  { text-align:left; }
 .detail-total-label            { font-size:.75rem; color:var(--text-muted); text-transform:uppercase; }
-.detail-total-val              { font-size:1.05rem; }
+.detail-total-val              { font-size:.92rem; }
 .detail-total-diff             { font-size:.72rem; margin-top:1px; }
 .detail-total-curr             { display:flex; align-items:baseline; justify-content:flex-end; gap:.4rem; }
 

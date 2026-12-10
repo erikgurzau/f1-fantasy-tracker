@@ -1,5 +1,6 @@
 /* ── RACE HUB ────────────────────────────────────────────── */
 .hub-row { display:grid; grid-template-columns:1fr 74px 74px; gap:.5rem; align-items:center; padding:.2rem 0; font-size:.92rem; }
+.hub-row.hub-row--pts-only { grid-template-columns:1fr 74px; }
 .hub-row.price-row { grid-template-columns:1fr 90px 110px; }
 .hub-row-hd { font-size:.75rem; color:var(--text-muted); text-transform:uppercase; }
 .hub-section-sep { margin-top:.5rem; padding-top:.5rem; border-top:1px solid var(--border); }

@@ -1,8 +1,11 @@
 // ── BEST / WORST FANTASY TEAM FOR A ROUND ────────────────
 let insightsUseInitPrice = false;
+let activeInsightsContext = null;
+let activeInsightsTarget = 'hub';
 
-function buildTeamInsights(roundId, budget = 100, useInit = insightsUseInitPrice) {
-    const rd = RESULTS[roundId];
+function buildTeamInsights(roundId, budget = 100, useInit = insightsUseInitPrice, ctx = null) {
+    const data = ctx ?? { results: RESULTS, drivers: REG.drivers, constructors: REG.constructors, rounds: REG.rounds, transfers: REG.transfers, latestPrice };
+    const rd = data.results[roundId];
     if (!rd) return '';
     const BUDGET = budget;
 
@@ -11,9 +14,9 @@ function buildTeamInsights(roundId, budget = 100, useInit = insightsUseInitPrice
             code,
             pts:   d.pts ?? 0,
             price: useInit
-                ? (REG.drivers[code]?.init_price ?? 0)
-                : (latestPrice(code, 'drivers') ?? REG.drivers[code]?.init_price ?? 0),
-            con:   REG.drivers[code]?.constructor?.toLowerCase() ?? 'cad'
+                ? (data.drivers[code]?.init_price ?? 0)
+                : (data.latestPrice(code, 'drivers') ?? data.drivers[code]?.init_price ?? 0),
+            con:   (driverConstructorAtRound(code, roundId, data.drivers, data.rounds, data.transfers) ?? 'border').toLowerCase()
         }));
 
     const allCons = Object.entries(rd.constructors)
@@ -21,8 +24,8 @@ function buildTeamInsights(roundId, budget = 100, useInit = insightsUseInitPrice
             code,
             pts:   c.pts ?? 0,
             price: useInit
-                ? (REG.constructors[code]?.init_price ?? 0)
-                : (latestPrice(code, 'constructors') ?? REG.constructors[code]?.init_price ?? 0)
+                ? (data.constructors[code]?.init_price ?? 0)
+                : (data.latestPrice(code, 'constructors') ?? data.constructors[code]?.init_price ?? 0)
         }));
 
     function pickTeam(drvPool, conPool, minimize = false) {
@@ -95,7 +98,7 @@ function buildTeamInsights(roundId, budget = 100, useInit = insightsUseInitPrice
         const dRows = team.drv.map(d => {
             const isCap = d === team.captain;
             const pts   = isCap ? d.pts * 2 : d.pts;
-            const con   = REG.drivers[d.code]?.constructor?.toLowerCase() ?? 'cad';
+            const con   = d.con;
             return `
                 <div class="hub-row">
                     <div class="driver-tag" style="border-color:var(--${con})">
@@ -113,7 +116,7 @@ function buildTeamInsights(roundId, budget = 100, useInit = insightsUseInitPrice
                 <div class="muted" style="font-size:.78rem">${c.price.toFixed(1)}M</div>
             </div>`).join('');
 
-        const round = REG.rounds.find(r => r.id === roundId);
+        const round = data.rounds.find(r => r.id === roundId);
         const cc    = round?.cc ?? 'un';
         const roundTag = round
             ? `<div class="s-player-name ps-4"><img src="https://flagcdn.com/w40/${cc}.png" width="16" height="11" class="flag-inline">${round.name.toUpperCase()}</div>`
@@ -177,23 +180,31 @@ function buildTeamInsights(roundId, budget = 100, useInit = insightsUseInitPrice
         }`;
 }
 
+function raceHasXpt(roundData) {
+    const entries = [
+        ...Object.values(roundData?.drivers ?? {}),
+        ...Object.values(roundData?.constructors ?? {}),
+    ];
+    return entries.length > 0 && entries.every(entry => Number.isFinite(entry.exp));
+}
+
 function refreshTeamInsights(roundId, budget) {
-    const hub = document.getElementById('hub');
+    const hub = document.getElementById(activeInsightsTarget);
     if (!hub) return;
     const marker = hub.querySelector('[data-insights-id]');
     if (!marker) return;
-    marker.outerHTML = `<div data-insights-id="${roundId}">${buildTeamInsights(roundId, budget)}</div>`;
+    marker.outerHTML = `<div data-insights-id="${roundId}">${buildTeamInsights(roundId, budget, insightsUseInitPrice, activeInsightsContext)}</div>`;
 }
 
 function toggleInsightsPrice(roundId) {
     insightsUseInitPrice = !insightsUseInitPrice;
-    const hub = document.getElementById('hub');
+    const hub = document.getElementById(activeInsightsTarget);
     if (!hub) return;
     const marker = hub.querySelector('[data-insights-id]');
     if (!marker) return;
     const budgetInput = marker.querySelector('.budget-input');
     const budget = budgetInput ? +budgetInput.value : 100;
-    marker.outerHTML = `<div data-insights-id="${roundId}">${buildTeamInsights(roundId, budget)}</div>`;
+    marker.outerHTML = `<div data-insights-id="${roundId}">${buildTeamInsights(roundId, budget, insightsUseInitPrice, activeInsightsContext)}</div>`;
 }
 
 // ── RACE HUB ──────────────────────────────────────────────
@@ -246,7 +257,14 @@ function hubRoundHeader(round, status, hasSessions = true) {
             <div class="label hub-round-date">${round.date}</div>`;
 }
 
-function renderHub() {
+function renderHub(context = null, targetId = 'hub', roundId = selectedRound) {
+    if (context) {
+        activeInsightsContext = context;
+        activeInsightsTarget = targetId;
+        return renderContextHub(context, targetId, roundId);
+    }
+    activeInsightsContext = null;
+    activeInsightsTarget = 'hub';
     const round = REG.rounds.find(r => r.id === selectedRound);
     const hub   = document.getElementById('hub');
     if (!round) return;
@@ -293,6 +311,7 @@ function renderHub() {
 
     const maxPts   = playersWithData[0]?.rData?.pts ?? -Infinity;
     const totalPts = playersWithData.reduce((s, { rData }) => s + (rData?.pts ?? 0), 0);
+    const showXpt = raceHasXpt(rd);
 
     // Completed: show TOTAL_ROUND_PTS. Partial: show session schedule instead.
     const isCompleted = isRoundComplete(round);
@@ -307,20 +326,38 @@ function renderHub() {
 
     hub.innerHTML = roundHeader
         + `<div class="label mb-3"><i class="bi bi-flag me-2"></i>RACE_RESULTS</div>`
-        + playersWithData.map(({ p, rData }) => buildPlayerCard(p, rData, maxPts)).join('')
+        + playersWithData.map(({ p, rData }) => buildPlayerCard(p, rData, maxPts, null, showXpt, round.id)).join('')
         + `<div data-insights-id="${round.id}">${buildTeamInsights(round.id)}</div>`;
 }
 
-function buildPlayerCard(p, rData, maxPts) {
+function renderContextHub(ctx, targetId, roundId) {
+    const target = document.getElementById(targetId);
+    const round = ctx.rounds.find(r => r.id === roundId);
+    if (!target || !round) return;
+    const players = ctx.players.map(p => ({ p, rData: p.rounds[round.id] }))
+        .sort((a, b) => (b.rData?.pts ?? -Infinity) - (a.rData?.pts ?? -Infinity));
+    const maxPts = players[0]?.rData?.pts ?? -Infinity;
+    const totalPts = players.reduce((sum, item) => sum + (item.rData?.pts ?? 0), 0);
+    const status = ctx.isRoundComplete(round) ? 'completed' : ctx.results[round.id] ? 'current' : 'upcoming';
+    const showXpt = raceHasXpt(ctx.results[round.id]);
+    target.innerHTML = `${hubRoundHeader(round, status, false)}
+        <div class="hub-total-pts label mt-2"><span class="muted">TOTAL_ROUND_PTS</span><span class="fw-bold text-main">${totalPts}</span></div></div>
+        <div class="label mb-3"><i class="bi bi-flag me-2"></i>RACE_RESULTS</div>
+        ${players.map(({ p, rData }) => buildPlayerCard(p, rData, maxPts, ctx, showXpt, round.id)).join('')}
+        <div data-insights-id="${round.id}">${buildTeamInsights(round.id, 100, insightsUseInitPrice, ctx)}</div>`;
+}
+
+function buildPlayerCard(p, rData, maxPts, ctx = null, showXpt = true, roundId = null) {
     if (!rData) {
         return `<div class="card-db"><span class="label">NO_DATA — ${p.name}</span></div>`;
     }
 
     const isWinner = rData.pts === maxPts && maxPts > -Infinity;
-    const dRows    = buildDriverRows(p, rData);
-    const cRows    = buildConstructorRows(p, rData);
-    const acc      = rData.acc.toFixed(0);
-    const diff     = (rData.pts - rData.exp).toFixed(1);
+    const dRows    = buildDriverRows(p, rData, ctx, showXpt, roundId);
+    const cRows    = buildConstructorRows(p, rData, ctx, showXpt);
+    const hasExp   = showXpt && Number.isFinite(rData.acc) && Number.isFinite(rData.exp);
+    const acc      = hasExp ? rData.acc.toFixed(0) : '-';
+    const diff     = hasExp ? (rData.pts - rData.exp).toFixed(1) : null;
 
     const gapHtml = isWinner
         ? `<span class="pos">WINNER</span>`
@@ -339,50 +376,53 @@ function buildPlayerCard(p, rData, maxPts) {
                 </div>
             </div>
             ${dRows}${cRows}
-            <div class="hub-row hub-row-hd bt mt-2 pt-2">
-                <span class="muted">ACCURACY_XPT</span>
-                <span class="muted text-right">PTS</span>
-                <span class="muted text-right">XPT</span>
-            </div>
-            <div class="summary">
-                <span class="muted row">
-                    <b class="col ${accClass(+acc)}">${acc}%</b>
-                    <span class="col-auto diff-inline ${+diff < 0 ? 'neg' : 'pos'}">${+diff > 0 ? '+' : ''}${diff}</span>
-                </span>
+            ${showXpt ? `<div class="hub-row hub-row-hd bt mt-2 pt-2">
+                <span class="muted">ACCURACY_XPT</span><span class="muted text-right">TOT_PTS</span><span class="muted text-right">TOT_XPT</span>
+            </div>` : `<div class="hub-row hub-row-hd hub-row--pts-only bt mt-2 pt-2"><span></span><span class="muted text-right">TOT_PTS</span></div>`}
+            <div class="summary${showXpt ? '' : ' summary--pts-only'}">
+                ${showXpt ? `<span class="muted row">
+                    <b class="col ${hasExp ? accClass(+acc) : ''}">${hasExp ? `${acc}%` : '-'}</b>
+                    ${hasExp ? `<span class="col-auto diff-inline ${+diff < 0 ? 'neg' : 'pos'}">${+diff > 0 ? '+' : ''}${diff}</span>` : ''}
+                </span>` : '<span></span>'}
                 <span class="muted text-right detail-total-val"><b class="text-main">${rData.pts}</b></span>
-                <span class="muted text-right detail-total-val"><b class="text-main">${rData.exp.toFixed(1)}</b></span>
+                ${showXpt ? `<span class="muted text-right detail-total-val"><b class="text-main">${Number.isFinite(rData.exp) ? rData.exp.toFixed(1) : '-'}</b></span>` : ''}
             </div>
         </div>`;
 }
 
-function buildDriverRows(p, rData) {
-    let rows = `<div class="hub-row hub-row-hd"><div>DRIVER</div><div>PTS</div><div>XPT</div></div>`;
+function buildDriverRows(p, rData, ctx = null, showXpt = true, roundId = null) {
+    let rows = `<div class="hub-row hub-row-hd${showXpt ? '' : ' hub-row--pts-only'}"><div>DRIVER</div><div>PTS</div>${showXpt ? '<div>XPT</div>' : ''}</div>`;
     Object.keys(rData.drivers).forEach(d => {
         const dd  = rData.drivers[d];
-        const con = REG.drivers[d]?.constructor?.toLowerCase() ?? 'cad';
+        const drivers = ctx?.drivers ?? REG.drivers;
+        const rounds = ctx?.rounds ?? REG.rounds;
+        const transfers = ctx?.transfers ?? REG.transfers;
+        const constructor = driverConstructorAtRound(d, roundId, drivers, rounds, transfers);
+        const border = constructor ? `var(--${constructor.toLowerCase()})` : 'var(--border)';
         const pts = dd.isCap ? dd.pts * 2 : dd.pts;
-        const exp = dd.isCap ? dd.exp * 2 : dd.exp;
+        const hasExp = Number.isFinite(dd.exp);
+        const exp = hasExp ? (dd.isCap ? dd.exp * 2 : dd.exp) : null;
         rows += `
-            <div class="hub-row">
-                <div class="driver-tag" style="border-color:var(--${con})">
+            <div class="hub-row${showXpt ? '' : ' hub-row--pts-only'}">
+                <div class="driver-tag" style="border-color:${border}">
                     ${d}${dd.isCap ? '<span class="x2">X2</span>' : ''}
                 </div>
                 <div class="${ptsClass(pts)}">${pts}</div>
-                <div class="${ptsClass(exp)}">${exp.toFixed(1)}</div>
+                ${showXpt ? `<div class="${hasExp ? ptsClass(exp) : 'muted'}">${hasExp ? exp.toFixed(1) : '-'}</div>` : ''}
             </div>`;
     });
     return rows;
 }
 
-function buildConstructorRows(p, rData) {
-    let rows = `<div class="hub-row hub-row-hd hub-section-sep"><div>CONSTRUCTOR</div><div>PTS</div><div>XPT</div></div>`;
+function buildConstructorRows(p, rData, ctx = null, showXpt = true) {
+    let rows = `<div class="hub-row hub-row-hd hub-section-sep${showXpt ? '' : ' hub-row--pts-only'}"><div>CONSTRUCTOR</div><div>PTS</div>${showXpt ? '<div>XPT</div>' : ''}</div>`;
     Object.keys(rData.constructors).forEach(c => {
         const cd = rData.constructors[c];
         rows += `
-            <div class="hub-row">
+            <div class="hub-row${showXpt ? '' : ' hub-row--pts-only'}">
                 <div class="driver-tag" style="border-color:var(--${c.toLowerCase()})">${c}</div>
                 <div class="${ptsClass(cd.pts)}">${cd.pts}</div>
-                <div class="${ptsClass(cd.exp)}">${cd.exp.toFixed(1)}</div>
+                ${showXpt ? `<div class="${Number.isFinite(cd.exp) ? ptsClass(cd.exp) : 'muted'}">${Number.isFinite(cd.exp) ? cd.exp.toFixed(1) : '-'}</div>` : ''}
             </div>`;
     });
     return rows;

@@ -27,22 +27,25 @@ function renderStats() {
 
 
 // ── STATS SHORTCUTS ───────────────────────────────────────
-function buildStatsShortcuts() {
+function buildStatsShortcuts(ctx = null) {
+    const c = getStatsCtx(ctx);
+    const prefix = c.idPrefix ?? '';
     const shortcuts = [
         { id: 'stats-driver-section',      icon: './assets/icons/helmet-icon.png',      label: 'DRIVERS' },
         { id: 'stats-constructor-section', icon: './assets/icons/constructor-icon.png', label: 'CONSTRUCTORS', iconClass: 'stats-icon--constructor' },
         { id: 'stats-player-section',      icon: 'bi-people',                           label: 'PLAYERS' },
     ];
     return `
-        <div class="stats-shortcuts" id="stats-shortcuts">
+        <div class="stats-shortcuts" id="${prefix}stats-shortcuts">
             ${shortcuts.map((s, i) => `
-                <button class="stats-shortcut-btn${i === 0 ? ' active' : ''}" id="sc-${s.id}" onclick="
-                    document.querySelectorAll('.stats-shortcut-btn').forEach(b => b.classList.remove('active'));
+                <button class="stats-shortcut-btn${i === 0 ? ' active' : ''}" id="sc-${prefix}${s.id}" onclick="
+                    this.closest('[data-history-pane]')?.querySelectorAll('.stats-shortcut-btn').forEach(b => b.classList.remove('active'));
+                    if (!this.closest('[data-history-pane]')) document.querySelectorAll('#stats-wrap .stats-shortcut-btn').forEach(b => b.classList.remove('active'));
                     this.classList.add('active');
-                    const target = document.getElementById('${s.id}');
-                    const shortcuts = document.getElementById('stats-shortcuts');
+                    const target = document.getElementById('${prefix}${s.id}');
+                    const shortcuts = document.getElementById('${prefix}stats-shortcuts');
                     if (target && shortcuts) {
-                        const navH = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--navbar-h')) || 36;
+                        const navH = ${prefix ? 0 : "(parseInt(getComputedStyle(document.documentElement).getPropertyValue('--navbar-h')) || 36)"};
                         const scH  = shortcuts.offsetHeight;
                         const y    = target.getBoundingClientRect().top + window.scrollY - navH - scH;
                         window.scrollTo({ top: y, behavior: 'smooth' });
@@ -55,9 +58,10 @@ function buildStatsShortcuts() {
 }
 
 // ── SEASON RECORDS ────────────────────────────────────────
-function buildSeasonRecords(players, doneRounds) {
+function buildSeasonRecords(players, doneRounds, ctx = null) {
+    const c = getStatsCtx(ctx);
     // Records consider COMPLETED rounds only (partial / not-updated rounds are ignored)
-    const rounds = doneRounds.filter(r => isRoundComplete(r));
+    const rounds = doneRounds.filter(r => c.isRoundComplete(r));
     if (!rounds.length) {
         return `
         <div class="label mb-2"><i class="bi bi-award me-2"></i>SEASON_RECORDS</div>
@@ -140,15 +144,15 @@ function buildSeasonRecords(players, doneRounds) {
     // budget gain — price as of the last COMPLETED round
     const priceAsOf = (code, kind, init) => {
         for (let i = rounds.length - 1; i >= 0; i--) {
-            const v = RESULTS[rounds[i].id]?.[kind]?.[code]?.price;
+            const v = c.results[rounds[i].id]?.[kind]?.[code]?.price;
             if (v != null) return v;
         }
         return init;
     };
     const budgetSorted = players.map(p => {
         const allD = [p.team.captain, ...p.team.drivers];
-        const gain = allD.reduce((s, d) => { const i0 = REG.drivers[d]?.init_price ?? 0; return s + (priceAsOf(d, 'drivers', i0) - i0); }, 0)
-                   + p.team.constructors.reduce((s, c) => { const i0 = REG.constructors[c]?.init_price ?? 0; return s + (priceAsOf(c, 'constructors', i0) - i0); }, 0);
+        const gain = allD.reduce((s, d) => { const i0 = c.drivers[d]?.init_price ?? 0; return s + (priceAsOf(d, 'drivers', i0) - i0); }, 0)
+                   + p.team.constructors.reduce((s, con) => { const i0 = c.constructors[con]?.init_price ?? 0; return s + (priceAsOf(con, 'constructors', i0) - i0); }, 0);
         return { p, gain };
     }).sort((a, b) => b.gain - a.gain);
     const topBudgetVal = budgetSorted[0].gain;
@@ -167,7 +171,7 @@ function buildSeasonRecords(players, doneRounds) {
           subs: bestStreakers.map((x, i) => ({
               code: x.p.code,
               extra: null,
-              streakInfo: (x.bestStart && x.bestEnd) ? { start: x.bestStart, end: x.bestEnd, ttId: `streak-tt-${i}` } : null
+              streakInfo: (x.bestStart && x.bestEnd) ? { start: x.bestStart, end: x.bestEnd, ttId: `${c.idPrefix}streak-tt-${i}` } : null
           })) },
 
         { icon:'bi-arrow-up-circle pos',   label:'BEST_ROUND',
@@ -288,20 +292,50 @@ function pickSeasonBestTeam(drvPool, conPool, budget) {
 }
 
 // ── shared season helpers (best team + team builder) ───────
-function seasonRounds() { return REG.rounds.filter(r => isRoundComplete(r)); }
+function getStatsCtx(ctx) {
+    if (ctx) return ctx;
+    return {
+        drivers: REG.drivers,
+        constructors: REG.constructors,
+        rounds: REG.rounds,
+        transfers: REG.transfers ?? [],
+        results: RESULTS,
+        players: league().players,
+        playerFilter: statsPlayerFilter,
+        idPrefix: '',
+        latestPrice: (code, type) => latestPrice(code, type),
+        isRoundComplete: (r) => isRoundComplete(r),
+        isRoundPartial: (r) => isRoundPartial(r),
+        budget: seasonTeamBudget,
+        useInit: seasonTeamUseInit,
+        budgetFn: 'setSeasonTeamBudget',
+        toggleFn: 'toggleSeasonTeamPrice',
+        filterDropdownId: 'stats-dd-player',
+        filterToggleFn: 'toggleStatsDropdown',
+        filterCloseFn: 'closeStatsDropdown',
+        filterSetFn: 'setStatsPlayerFilter',
+        wrapId: 'season-team-wrap',
+    };
+}
+
+function seasonRounds(ctx = null) {
+    const c = getStatsCtx(ctx);
+    return c.rounds.filter(r => c.isRoundComplete(r));
+}
 
 // points summed over the given rounds; null if the driver/constructor has no data at all
-function seasonPts(kind, code, rounds) {
+function seasonPts(kind, code, rounds, results = RESULTS) {
     let pts = 0, n = 0;
     rounds.forEach(r => {
-        const e = RESULTS[r.id]?.[kind]?.[code];
+        const e = results[r.id]?.[kind]?.[code];
         if (e) { pts += e.pts ?? 0; n++; }
     });
     return n ? pts : null;
 }
-function seasonPrice(kind, code, useInit) {
-    const init = (kind === 'drivers' ? REG.drivers[code] : REG.constructors[code])?.init_price ?? 0;
-    return useInit ? init : (latestPrice(code, kind) ?? init);
+function seasonPrice(kind, code, useInit, ctx = null) {
+    const c = getStatsCtx(ctx);
+    const init = (kind === 'drivers' ? c.drivers[code] : c.constructors[code])?.init_price ?? 0;
+    return useInit ? init : (c.latestPrice(code, kind) ?? init);
 }
 
 // BUDGET + PRICE_MODE panel (same markup used by every insights block)
@@ -334,14 +368,17 @@ function insightsConfigPanel(budget, useInit, budgetFn, toggleFn) {
         </div>`;
 }
 
-function buildSeasonTeamInsights() {
-    return `<div id="season-team-wrap">${buildSeasonTeamInner()}</div>`;
+function buildSeasonTeamInsights(ctx = null) {
+    const c = getStatsCtx(ctx);
+    return `<div id="${c.wrapId}">${buildSeasonTeamInner(c)}</div>`;
 }
 
-function buildSeasonTeamInner() {
-    const BUDGET = seasonTeamBudget;
-    const useInit = seasonTeamUseInit;
-    const rounds = seasonRounds();
+function buildSeasonTeamInner(ctx = null) {
+    const c = getStatsCtx(ctx);
+    const BUDGET = c.budget;
+    const useInit = c.useInit;
+    const rounds = c.rounds.filter(r => c.isRoundComplete(r));
+    const latestRoundId = [...c.rounds].reverse().find(r => c.results?.[r.id])?.id;
 
     const header = `<div class="label mb-2"><i class="bi bi-stars me-2"></i>SEASON_INSIGHTS</div>`;
     if (!rounds.length) {
@@ -349,25 +386,25 @@ function buildSeasonTeamInner() {
     }
 
     // season points per driver / constructor (completed rounds only)
-    const sum      = (kind, code) => seasonPts(kind, code, rounds);
-    const drvPrice = code => seasonPrice('drivers', code, useInit);
-    const conPrice = code => seasonPrice('constructors', code, useInit);
+    const sum      = (kind, code) => seasonPts(kind, code, rounds, c.results);
+    const drvPrice = code => seasonPrice('drivers', code, useInit, c);
+    const conPrice = code => seasonPrice('constructors', code, useInit, c);
 
-    const allDrivers = Object.keys(REG.drivers)
+    const allDrivers = Object.keys(c.drivers)
         .map(code => ({ code, pts: sum('drivers', code), price: drvPrice(code) }))
         .filter(d => d.pts !== null)
         .sort((a, b) => b.pts - a.pts);
-    const allCons = Object.keys(REG.constructors)
+    const allCons = Object.keys(c.constructors)
         .map(code => ({ code, pts: sum('constructors', code), price: conPrice(code) }))
         .filter(c => c.pts !== null)
         .sort((a, b) => b.pts - a.pts);
 
     const minCost = [...allDrivers].sort((a, b) => a.price - b.price).slice(0, 5).reduce((s, d) => s + d.price, 0)
-                  + [...allCons].sort((a, b) => a.price - b.price).slice(0, 2).reduce((s, c) => s + c.price, 0);
+                  + [...allCons].sort((a, b) => a.price - b.price).slice(0, 2).reduce((s, x) => s + x.price, 0);
     const infeasible = allDrivers.length < 5 || allCons.length < 2 || minCost > BUDGET;
     const team = infeasible ? null : pickSeasonBestTeam(allDrivers, allCons, BUDGET);
 
-    const config = insightsConfigPanel(BUDGET, useInit, 'setSeasonTeamBudget', 'toggleSeasonTeamPrice');
+    const config = insightsConfigPanel(BUDGET, useInit, c.budgetFn, c.toggleFn);
 
     if (!team) {
         const msg = (allDrivers.length < 5 || allCons.length < 2)
@@ -382,7 +419,7 @@ function buildSeasonTeamInner() {
     const dRows = team.drv.map(d => {
         const isCap = d === team.captain;
         const pts   = isCap ? d.pts * 2 : d.pts;
-        const con   = REG.drivers[d.code]?.constructor?.toLowerCase() ?? 'cad';
+        const con   = (driverConstructorAtRound(d.code, latestRoundId, c.drivers, c.rounds, c.transfers) ?? 'border').toLowerCase();
         return `
             <div class="hub-row">
                 <div class="driver-tag" style="border-color:var(--${con})">
@@ -443,13 +480,18 @@ let builderDrivers = [null, null, null, null, null];   // [0] = captain
 let builderCons    = [null, null];
 let builderBudget  = 100;
 let builderUseInit = true;                              // true = INIT prices, false = CURR
+let currentBuilderCtx = null;
 
-function buildTeamBuilder() {
-    return `<div id="team-builder-wrap">${buildTeamBuilderInner()}</div>`;
+function buildTeamBuilder(ctx = null) {
+    currentBuilderCtx = ctx;
+    const id = ctx?.idPrefix ? `${ctx.idPrefix}team-builder-wrap` : 'team-builder-wrap';
+    return `<div id="${id}">${buildTeamBuilderInner(ctx)}</div>`;
 }
 
-function buildTeamBuilderInner() {
-    const rounds = seasonRounds();
+function buildTeamBuilderInner(ctx = currentBuilderCtx) {
+    const c = getStatsCtx(ctx);
+    const rounds = seasonRounds(c);
+    const latestRoundId = [...c.rounds].reverse().find(r => c.results?.[r.id])?.id;
     const header = `<div class="label mb-2"><i class="bi bi-sliders me-2"></i>TEAM_BUILDER</div>`;
     if (!rounds.length) {
         return `${header}<div class="stats-empty label mb-4">NO_COMPLETED_ROUNDS_YET</div>`;
@@ -458,12 +500,12 @@ function buildTeamBuilderInner() {
 
     const mk = (kind, code) => ({
         code,
-        pts:   seasonPts(kind, code, rounds) ?? 0,
-        price: seasonPrice(kind, code, builderUseInit),
+        pts:   seasonPts(kind, code, rounds, c.results) ?? 0,
+        price: seasonPrice(kind, code, builderUseInit, c),
     });
     const order  = (a, b) => b.price - a.price || a.code.localeCompare(b.code);
-    const drvAll = Object.keys(REG.drivers).map(c => mk('drivers', c)).sort(order);
-    const conAll = Object.keys(REG.constructors).map(c => mk('constructors', c)).sort(order);
+    const drvAll = Object.keys(c.drivers).map(code => mk('drivers', code)).sort(order);
+    const conAll = Object.keys(c.constructors).map(code => mk('constructors', code)).sort(order);
     const find   = (pool, code) => (code ? pool.find(x => x.code === code) : null) ?? null;
 
     const chosenD = builderDrivers.map(c => find(drvAll, c));
@@ -478,18 +520,18 @@ function buildTeamBuilderInner() {
 
     // same chips/tags as the rest of the tab: team-coloured driver-tag (+ X2 chip for the captain)
     const tagColor = (kind, code) => kind === 'd'
-        ? (REG.drivers[code]?.constructor ?? 'cad').toLowerCase()
+        ? (driverConstructorAtRound(code, latestRoundId, c.drivers, c.rounds, c.transfers) ?? 'border').toLowerCase()
         : code.toLowerCase();
     const nameOf = (kind, code) => kind === 'd'
-        ? shortName(REG.drivers[code]?.name ?? '')
-        : (REG.constructors[code]?.name ?? '');
+        ? shortName(c.drivers[code]?.name ?? '')
+        : (c.constructors[code]?.name ?? '');
     const X2 = '<span class="x2">X2</span>';
     const tagHtml = (kind, code, chip = '') =>
         `<span class="driver-tag" style="border-color:var(--${tagColor(kind, code)})">${code}${chip}</span>`;
 
     // one combo per slot (same look as FILTER_BY_PLAYER)
     const slot = (kind, idx, item, pool, picked, isCap, placeholder) => {
-        const id          = `bd-${kind}-${idx}`;
+        const id          = `${c.idPrefix ?? ''}bd-${kind}-${idx}`;
         const othersSpent = spent - (item?.price ?? 0);
         const pts         = item ? (isCap ? item.pts * 2 : item.pts) : null;
 
@@ -556,8 +598,9 @@ function buildTeamBuilderInner() {
 }
 
 function refreshTeamBuilder() {
-    const el = document.getElementById('team-builder-wrap');
-    if (el) el.innerHTML = buildTeamBuilderInner();
+    const id = currentBuilderCtx?.idPrefix ? `${currentBuilderCtx.idPrefix}team-builder-wrap` : 'team-builder-wrap';
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = buildTeamBuilderInner(currentBuilderCtx);
 }
 function toggleBuilderDd(id) {
     document.querySelectorAll('.builder-slot.open').forEach(d => { if (d.id !== id) d.classList.remove('open'); });
@@ -588,33 +631,38 @@ function resetTeamBuilder() {
 }
 
 // ── PLAYER FILTER (shared, above driver + constructor sections) ───
-function buildPlayerFilter() {
-    const players = league().players;
+function buildPlayerFilter(ctx = null) {
+    const c = getStatsCtx(ctx);
+    const players = c.players;
+    const ddId = c.filterDropdownId ?? `${c.idPrefix}stats-dd-player`;
+    const toggleFn = c.filterToggleFn ?? 'toggleStatsDropdown';
+    const closeFn = c.filterCloseFn ?? 'closeStatsDropdown';
+    const setFn = c.filterSetFn ?? 'setStatsPlayerFilter';
 
     const opts = players.map(p => `
-        <div class="h2h-opt${statsPlayerFilter === p.code ? ' h2h-opt--active' : ''}"
-             onclick="setStatsPlayerFilter('${p.code}');closeStatsDropdown()">
+        <div class="h2h-opt${c.playerFilter === p.code ? ' h2h-opt--active' : ''}"
+             onclick="${setFn}('${p.code}');${closeFn}()">
             <span>${p.code}</span>
-            <span class="h2h-opt-name muted">${p.name}</span>
+            <span class="h2h-opt-name muted">${p.name ?? ''}</span>
         </div>`).join('');
 
     const noPlayerSelected = '[NO_PLAYER]';
-    const selected = players.find(p => p.code === statsPlayerFilter);
+    const selected = players.find(p => p.code === c.playerFilter);
     const btnLabel = selected
-        ? `<span>${selected.code}</span><span class="h2h-opt-name muted">${selected.name}</span>`
+        ? `<span>${selected.code}</span><span class="h2h-opt-name muted">${selected.name ?? ''}</span>`
         : `<span class="muted">${noPlayerSelected}</span>`;
 
     const allOpt = `
-        <div class="h2h-opt${statsPlayerFilter === '' ? ' h2h-opt--active' : ''}"
-             onclick="setStatsPlayerFilter('');closeStatsDropdown()">
+        <div class="h2h-opt${c.playerFilter === '' ? ' h2h-opt--active' : ''}"
+             onclick="${setFn}('');${closeFn}()">
             <span class="muted">${noPlayerSelected}</span>
         </div>`;
 
     return `
-        <div class="stats-player-filter mb-3">
+        <div class="stats-player-filter mb-3" id="${c.idPrefix}stats-player-filter">
             <span class="label"><i class="bi bi-funnel me-2"></i>FILTER_BY_PLAYER</span>
-            <div class="h2h-dropdown" id="stats-dd-player">
-                <button class="h2h-dd-btn" onclick="toggleStatsDropdown()">
+            <div class="h2h-dropdown" id="${ddId}">
+                <button class="h2h-dd-btn" onclick="${toggleFn}()">
                     ${btnLabel}
                     <i class="bi bi-chevron-down h2h-dd-chevron"></i>
                 </button>
@@ -649,37 +697,44 @@ function setStatsPlayerFilter(val) {
     if (pSec) pSec.outerHTML = buildPlayerStats(doneRounds);
 }
 
-function getPlayerDriverCodes(playerCode) {
+function getPlayerDriverCodes(playerCode, ctx = null) {
     if (!playerCode) return null;
-    const p = league().players.find(x => x.code === playerCode);
+    const c = getStatsCtx(ctx);
+    const p = c.players.find(x => x.code === playerCode);
     if (!p) return null;
     const codes = new Set([p.team.captain, ...p.team.drivers]);
-    (p.transfers ?? []).forEach(t => { [t.out, t.in].forEach(c => { if (REG.drivers[c]) codes.add(c); }); });
+    fantasyTransfersForTeam(p.startTeam ?? p.team, c.transfers, c.rounds)
+        .forEach(t => { [t.out, t.in].forEach(code => { if (c.drivers[code]) codes.add(code); }); });
     return codes;
 }
 
-function getPlayerConstructorCodes(playerCode) {
+function getPlayerConstructorCodes(playerCode, ctx = null) {
     if (!playerCode) return null;
-    const p = league().players.find(x => x.code === playerCode);
+    const c = getStatsCtx(ctx);
+    const p = c.players.find(x => x.code === playerCode);
     if (!p) return null;
     const codes = new Set(p.team.constructors);
-    (p.transfers ?? []).forEach(t => { [t.out, t.in].forEach(c => { if (REG.constructors[c]) codes.add(c); }); });
     return codes;
 }
 
 // ── DRIVER STATS ──────────────────────────────────────────
-function buildDriverStats(rounds) {
-    const allPlayers   = league().players;
+function buildDriverStats(rounds, ctx = null) {
+    const c            = getStatsCtx(ctx);
+    const allPlayers   = c.players;
     const totalPlayers = allPlayers.length || 1;
+    const latestRoundId = [...c.rounds].reverse().find(r => c.results?.[r.id])?.id;
 
-    let drivers = Object.entries(REG.drivers).map(([code, info]) => {
-        let totalPts = 0, totalExp = 0, count = 0, bestP = -Infinity, worstP = Infinity, bestR = null, worstR = null;
+    let drivers = Object.entries(c.drivers).map(([code, info]) => {
+        let totalPts = 0, totalExp = 0, expAvailable = true, count = 0, bestP = -Infinity, worstP = Infinity, bestR = null, worstR = null;
         const roundBreakdown = [];
         rounds.forEach(r => {
-            const d = RESULTS[r.id]?.drivers?.[code]; if (!d) return;
+            const d = c.results[r.id]?.drivers?.[code]; if (!d) return;
             const p = d.pts ?? 0;
-            totalPts += p; totalExp += d.exp ?? 0; count++;
-            if (isRoundComplete(r)) {
+            totalPts += p;
+            if (Number.isFinite(d.exp)) totalExp += d.exp;
+            else expAvailable = false;
+            count++;
+            if (c.isRoundComplete(r)) {
                 if (p > bestP)  { bestP = p;  bestR = r; }
                 if (p < worstP) { worstP = p; worstR = r; }
                 roundBreakdown.push({ r, pts: p });
@@ -687,77 +742,94 @@ function buildDriverStats(rounds) {
         });
         if (!count) return null;
         const initP    = info.init_price;
-        const currP    = latestPrice(code, 'drivers') ?? initP;
+        const currP    = c.latestPrice(code, 'drivers') ?? initP;
         const avgPts   = totalPts / count;
-        const acc      = totalExp !== 0 ? Math.max(0, 100 - Math.abs(totalPts - totalExp) / Math.abs(totalExp) * 100) : 0;
+        const acc      = !expAvailable ? null : totalExp !== 0 ? Math.max(0, 100 - Math.abs(totalPts - totalExp) / Math.abs(totalExp) * 100) : 0;
         const selCount = allPlayers.filter(p =>
             activeRoster([p.team.captain, ...p.team.drivers], p).includes(code)
         ).length;
-        return { code, name: info.name, con: info.constructor.toLowerCase(),
-            totalPts, totalExp, initP, currP, priceDiff: currP - initP,
+        const constructor = driverConstructorAtRound(code, latestRoundId, c.drivers, c.rounds, c.transfers);
+        return { code, name: info.name, con: (constructor ?? 'border').toLowerCase(),
+            totalPts, totalExp: expAvailable ? totalExp : null, initP, currP, priceDiff: currP - initP,
             avgPts, ptsPerM: currP > 0 ? totalPts / currP : 0, acc, bestP, worstP, bestR, worstR, selCount, totalPlayers, roundBreakdown };
     }).filter(Boolean).sort((a, b) => b.totalPts - a.totalPts);
 
-    const allowedCodes = getPlayerDriverCodes(statsPlayerFilter);
+    const allowedCodes = getPlayerDriverCodes(c.playerFilter, c);
     if (allowedCodes) drivers = drivers.filter(d => allowedCodes.has(d.code));
+    const bestDriverPts = Math.max(...drivers.map(d => d.totalPts));
+    const bestDriverAvgPts = Math.max(...drivers.map(d => d.avgPts));
+    const bestDriverPtsPerM = Math.max(...drivers.map(d => d.ptsPerM));
+    const bestDriverHighestPts = Math.max(...drivers.map(d => d.bestP).filter(Number.isFinite));
+    const bestDriverAcc = Math.max(...drivers.map(d => d.acc).filter(Number.isFinite));
 
     const inner = drivers.length
         ? `<div class="stat-table">${drivers.map((d, i) => buildStatCardRow(
             i+1, `var(--${d.con})`, d.code, d.name, d.totalPts, d.avgPts, d.ptsPerM, d.priceDiff,
-            d.acc, d.totalExp, d.bestP, d.worstP, d.bestR, d.worstR, i===0, d.initP, d.currP, d.selCount, d.totalPlayers,
-            buildRoundAccordion('drv', d.code, d.roundBreakdown)
+            d.acc, d.totalExp, d.bestP, d.worstP, d.bestR, d.worstR, d.totalPts === bestDriverPts, d.initP, d.currP, d.selCount, d.totalPlayers,
+            buildRoundAccordion(`${c.idPrefix}drv`, d.code, d.roundBreakdown),
+            c.idPrefix, d.acc === bestDriverAcc, d.avgPts === bestDriverAvgPts, d.ptsPerM === bestDriverPtsPerM, Number.isFinite(d.bestP) && d.bestP === bestDriverHighestPts
           )).join('')}</div>`
         : `<div class="stat-table b"><div class="stats-empty label">NO_DATA FOR SELECTED PLAYER</div></div>`;
 
-    return `<div id="stats-driver-section">
+    return `<div id="${c.idPrefix}stats-driver-section">
         <div class="label mb-2"><span class="stats-section-icon" style="mask-image:url(./assets/icons/helmet-icon.png);-webkit-mask-image:url(./assets/icons/helmet-icon.png)"></span>DRIVERS</div>
         ${inner}
     </div>`;
 }
 
 // ── CONSTRUCTOR STATS ─────────────────────────────────────
-function buildConstructorStats(rounds) {
-    const allPlayers2   = league().players;
+function buildConstructorStats(rounds, ctx = null) {
+    const c             = getStatsCtx(ctx);
+    const allPlayers2   = c.players;
     const totalPlayers2 = allPlayers2.length || 1;
     const conPicks = {};
     allPlayers2.forEach(p => {
-        activeRoster(p.team.constructors, p).forEach(c => { conPicks[c] = (conPicks[c] ?? 0) + 1; });
+        activeRoster(p.team.constructors, p).forEach(con => { conPicks[con] = (conPicks[con] ?? 0) + 1; });
     });
 
-    let constructors = Object.entries(REG.constructors).map(([code, info]) => {
-        let totalPts = 0, totalExp = 0, count = 0, bestP = -Infinity, worstP = Infinity, bestR = null, worstR = null;
+    let constructors = Object.entries(c.constructors).map(([code, info]) => {
+        let totalPts = 0, totalExp = 0, expAvailable = true, count = 0, bestP = -Infinity, worstP = Infinity, bestR = null, worstR = null;
         const roundBreakdown = [];
         rounds.forEach(r => {
-            const c = RESULTS[r.id]?.constructors?.[code]; if (!c) return;
-            const p = c.pts ?? 0;
-            totalPts += p; totalExp += c.exp ?? 0; count++;
-            if (isRoundComplete(r)) {
+            const cr = c.results[r.id]?.constructors?.[code]; if (!cr) return;
+            const p = cr.pts ?? 0;
+            totalPts += p;
+            if (Number.isFinite(cr.exp)) totalExp += cr.exp;
+            else expAvailable = false;
+            count++;
+            if (c.isRoundComplete(r)) {
                 if (p > bestP)  { bestP = p;  bestR = r; }
                 if (p < worstP) { worstP = p; worstR = r; }
                 roundBreakdown.push({ r, pts: p });
             }
         });
         if (!count) return null;
-        const initP = info.init_price, currP = latestPrice(code,'constructors') ?? initP;
+        const initP = info.init_price, currP = c.latestPrice(code,'constructors') ?? initP;
         const avgPts = totalPts / count;
-        const acc    = totalExp !== 0 ? Math.max(0, 100 - Math.abs(totalPts - totalExp) / Math.abs(totalExp) * 100) : 0;
+        const acc    = !expAvailable ? null : totalExp !== 0 ? Math.max(0, 100 - Math.abs(totalPts - totalExp) / Math.abs(totalExp) * 100) : 0;
         const selCount = conPicks[code] ?? 0;
-        return { code, name: info.name, totalPts, totalExp, initP, currP, priceDiff: currP - initP,
+        return { code, name: info.name, totalPts, totalExp: expAvailable ? totalExp : null, initP, currP, priceDiff: currP - initP,
             avgPts, ptsPerM: currP > 0 ? totalPts / currP : 0, acc, bestP, worstP, bestR, worstR, selCount, roundBreakdown };
     }).filter(Boolean).sort((a, b) => b.totalPts - a.totalPts);
 
-    const allowedCodes = getPlayerConstructorCodes(statsPlayerFilter);
-    if (allowedCodes) constructors = constructors.filter(c => allowedCodes.has(c.code));
+    const allowedCodes = getPlayerConstructorCodes(c.playerFilter, c);
+    if (allowedCodes) constructors = constructors.filter(con => allowedCodes.has(con.code));
+    const bestConstructorPts = Math.max(...constructors.map(con => con.totalPts));
+    const bestConstructorAvgPts = Math.max(...constructors.map(con => con.avgPts));
+    const bestConstructorPtsPerM = Math.max(...constructors.map(con => con.ptsPerM));
+    const bestConstructorHighestPts = Math.max(...constructors.map(con => con.bestP).filter(Number.isFinite));
+    const bestConstructorAcc = Math.max(...constructors.map(con => con.acc).filter(Number.isFinite));
 
     const inner = constructors.length
-        ? `<div class="stat-table">${constructors.map((c, i) => buildStatCardRow(
-            i+1, `var(--${c.code.toLowerCase()})`, c.code, c.name, c.totalPts, c.avgPts, c.ptsPerM, c.priceDiff,
-            c.acc, c.totalExp, c.bestP, c.worstP, c.bestR, c.worstR, i===0, c.initP, c.currP, c.selCount, totalPlayers2,
-            buildRoundAccordion('con', c.code, c.roundBreakdown)
+        ? `<div class="stat-table">${constructors.map((con, i) => buildStatCardRow(
+            i+1, `var(--${con.code.toLowerCase()})`, con.code, con.name, con.totalPts, con.avgPts, con.ptsPerM, con.priceDiff,
+            con.acc, con.totalExp, con.bestP, con.worstP, con.bestR, con.worstR, con.totalPts === bestConstructorPts, con.initP, con.currP, con.selCount, totalPlayers2,
+            buildRoundAccordion(`${c.idPrefix}con`, con.code, con.roundBreakdown),
+            c.idPrefix, con.acc === bestConstructorAcc, con.avgPts === bestConstructorAvgPts, con.ptsPerM === bestConstructorPtsPerM, Number.isFinite(con.bestP) && con.bestP === bestConstructorHighestPts
           )).join('')}</div>`
         : `<div class="stat-table b"><div class="stats-empty label">NO_DATA FOR SELECTED PLAYER</div></div>`;
 
-    return `<div id="stats-constructor-section">
+    return `<div id="${c.idPrefix}stats-constructor-section">
         <div class="label mt-4 mb-2"><span class="stats-section-icon stats-icon--constructor" style="mask-image:url(./assets/icons/constructor-icon.png);-webkit-mask-image:url(./assets/icons/constructor-icon.png)"></span>CONSTRUCTORS</div>
         ${inner}
     </div>`;
@@ -765,17 +837,21 @@ function buildConstructorStats(rounds) {
 
 
 // ── PLAYER STATS ──────────────────────────────────────────
-function buildPlayerStats(rounds) {
-    const allPlayers   = league().players;
+function buildPlayerStats(rounds, ctx = null) {
+    const c            = getStatsCtx(ctx);
+    const allPlayers   = c.players;
 
     let players = allPlayers.map(p => {
-        let totalPts = 0, totalExp = 0, count = 0, bestP = -Infinity, worstP = Infinity, bestR = null, worstR = null;
+        let totalPts = 0, totalExp = 0, expAvailable = true, count = 0, bestP = -Infinity, worstP = Infinity, bestR = null, worstR = null;
         const roundBreakdown = [];
         rounds.forEach(r => {
             const rd = p.rounds[r.id]; if (!rd) return;
             const pts = rd.pts ?? 0;
-            totalPts += pts; totalExp += rd.exp ?? 0; count++;
-            if (isRoundComplete(r)) {
+            totalPts += pts;
+            if (Number.isFinite(rd.exp)) totalExp += rd.exp;
+            else expAvailable = false;
+            count++;
+            if (c.isRoundComplete(r)) {
                 if (pts > bestP)  { bestP = pts;  bestR = r; }
                 if (pts < worstP) { worstP = pts; worstR = r; }
                 roundBreakdown.push({ r, pts });
@@ -783,22 +859,28 @@ function buildPlayerStats(rounds) {
         });
         if (!count) return null;
         const avgPts = totalPts / count;
-        const acc    = totalExp !== 0 ? Math.max(0, 100 - Math.abs(totalPts - totalExp) / Math.abs(totalExp) * 100) : 0;
-        return { code: p.code, name: p.name, totalPts, totalExp, avgPts, acc,
+        const acc    = !expAvailable ? null : totalExp !== 0 ? Math.max(0, 100 - Math.abs(totalPts - totalExp) / Math.abs(totalExp) * 100) : 0;
+        return { code: p.code, name: p.name, totalPts, totalExp: expAvailable ? totalExp : null, avgPts, acc,
                  bestP, worstP, bestR, worstR, wins: p.wins,
                  budgetInit: p.budgetInit, budgetCurr: p.budgetCurr, roundBreakdown };
     }).filter(Boolean).sort((a, b) => b.totalPts - a.totalPts);
 
-    if (statsPlayerFilter) players = players.filter(p => p.code === statsPlayerFilter);
+    if (c.playerFilter) players = players.filter(p => p.code === c.playerFilter);
+    const bestPlayerPts = Math.max(...players.map(p => p.totalPts));
+    const bestPlayerAvgPts = Math.max(...players.map(p => p.avgPts));
+    const bestPlayerPtsPerM = Math.max(...players.map(p => p.totalPts / (p.budgetCurr || 1)));
+    const bestPlayerHighestPts = Math.max(...players.map(p => p.bestP).filter(Number.isFinite));
+    const bestPlayerAcc = Math.max(...players.map(p => p.acc).filter(Number.isFinite));
+    const bestRaceWins = Math.max(...players.map(p => p.wins ?? 0));
 
     const sc = (label, val, cls = '') =>
         `<div class="sc"><div class="sl">${label}</div><div class="sv${cls ? ' '+cls : ''}">${val}</div></div>`;
 
     const inner = players.length
         ? `<div class="stat-table">${players.map((p, i) => {
-            const isTop = i === 0;
+            const isTop = p.totalPts === bestPlayerPts;
             const ptsC  = isTop ? 'warn' : p.totalPts < 0 ? 'neg' : '';
-            const uid   = `tt-player-${p.code}`;
+            const uid   = `${c.idPrefix}tt-player-${p.code}`;
             const gap   = p.totalPts - players[0].totalPts;
 
             function roundTooltipCell(label, pts, round, ttId, cls) {
@@ -819,17 +901,20 @@ function buildPlayerStats(rounds) {
                     </div></div>`;
             }
 
-            const accCell = `<div class="sc"><div class="sl">ACCURACY_XPT</div>
-                <div class="sv ${accClass(p.acc)}" style="display:flex;align-items:center;gap:.3rem;">
-                    ${p.acc.toFixed(0)}%
-                    <span class="xpt-tooltip-wrap" onclick="toggleXptTooltip('${uid}')">
-                        <i class="bi bi-info-circle xpt-info-icon"></i>
-                        <span class="xpt-tooltip" id="${uid}">
-                            <span class="xpt-tooltip-label">TOT_XPT</span>
-                            <span class="xpt-tooltip-val">${p.totalExp.toFixed(1)}</span>
+            const accTone = p.acc === bestPlayerAcc ? 'warn' : p.acc >= 80 ? 'pos' : p.acc < 60 ? 'neg' : '';
+            const accCell = Number.isFinite(p.acc) && Number.isFinite(p.totalExp)
+                ? `<div class="sc"><div class="sl">ACCURACY_XPT</div>
+                    <div class="sv ${accTone}" style="display:flex;align-items:center;gap:.3rem;">
+                        ${p.acc.toFixed(0)}%
+                        <span class="xpt-tooltip-wrap" onclick="toggleXptTooltip('${uid}')">
+                            <i class="bi bi-info-circle xpt-info-icon"></i>
+                            <span class="xpt-tooltip" id="${uid}">
+                                <span class="xpt-tooltip-label">TOT_XPT</span>
+                                <span class="xpt-tooltip-val">${p.totalExp.toFixed(1)}</span>
+                            </span>
                         </span>
-                    </span>
-                </div></div>`;
+                    </div></div>`
+                : `<div class="sc"><div class="sl">ACCURACY_XPT</div><div class="sv">-</div></div>`;
 
             return `
                 <div class="stat-card-row px-2 pb-2 pt-1 ${isTop ? 'stat-card-row--winner' : ''}">
@@ -853,13 +938,13 @@ function buildPlayerStats(rounds) {
                     </div>
                     ${buildStatsAccordion(`${uid}-stats`, `<div class="stat-secondary">
                         <div class="stat-sec-row">
-                            ${sc('AVG_PTS/RND', p.avgPts.toFixed(1), p.avgPts < 0 ? 'neg' : '')}
-                            ${sc('PTS/M', (p.totalPts / (p.budgetCurr || 1)).toFixed(1))}
+                            ${sc('AVG_PTS/RND', p.avgPts.toFixed(1), p.avgPts === bestPlayerAvgPts ? 'warn' : p.avgPts < 0 ? 'neg' : '')}
+                            ${sc('PTS/M', (p.totalPts / (p.budgetCurr || 1)).toFixed(1), p.totalPts / (p.budgetCurr || 1) === bestPlayerPtsPerM ? 'warn' : '')}
                             ${accCell}
                         </div>
                         <div class="stat-sec-row">
-                            ${sc('WINS', p.wins, p.wins === 0 ? 'muted' : 'warn')}
-                            ${roundTooltipCell('HIGHEST_PTS', p.bestP, p.bestR, `${uid}-best`, p.bestP < 0 ? 'neg' : '')}
+                            ${sc('RACE_WINS', p.wins, p.wins === 0 ? 'muted' : p.wins === bestRaceWins ? 'warn' : '')}
+                            ${roundTooltipCell('HIGHEST_PTS', p.bestP, p.bestR, `${uid}-best`, Number.isFinite(p.bestP) && p.bestP === bestPlayerHighestPts ? 'warn' : p.bestP < 0 ? 'neg' : '')}
                             ${roundTooltipCell('LOWEST_PTS',  p.worstP, p.worstR, `${uid}-worst`, p.worstP < 0 ? 'neg' : '')}
                         </div>
                         <div class="stat-sec-row">
@@ -868,12 +953,12 @@ function buildPlayerStats(rounds) {
                             ${sc('DIFF_BUDGET', diffHtml(p.budgetCurr - p.budgetInit, false))}
                         </div>
                     </div>`)}
-                    ${buildRoundAccordion('pr', p.code, p.roundBreakdown)}
+                    ${buildRoundAccordion(`${c.idPrefix}pr`, p.code, p.roundBreakdown)}
                 </div>`;
           }).join('')}</div>`
         : `<div class="stat-table b"><div class="stats-empty label">NO_DATA FOR SELECTED PLAYER</div></div>`;
 
-    return `<div id="stats-player-section">
+    return `<div id="${c.idPrefix}stats-player-section">
         <div class="label mt-4 mb-2"><i class="bi bi-people me-2"></i>PLAYERS</div>
         ${inner}
     </div>`;
@@ -922,12 +1007,12 @@ function buildStatsAccordion(accId, innerHtml, label = 'STATS_DETAILS') {
 }
 
 // ── SHARED ROW BUILDER ────────────────────────────────────
-function buildStatCardRow(rank, tagColor, code, name, totalPts, avgPts, ptsPerM, priceDiff, acc, totalExp, bestP, worstP, bestR, worstR, isTop, initP, currP, selCount = null, totalPlayers = null, roundHtml = '') {
+function buildStatCardRow(rank, tagColor, code, name, totalPts, avgPts, ptsPerM, priceDiff, acc, totalExp, bestP, worstP, bestR, worstR, isTop, initP, currP, selCount = null, totalPlayers = null, roundHtml = '', idPrefix = '', isBestAcc = false, isBestAvgPts = false, isBestPtsPerM = false, isBestHighestPts = false) {
     const ptsC = isTop ? 'warn' : totalPts < 0 ? 'neg' : '';
     const sc   = (label, val, cls = '') =>
         `<div class="sc"><div class="sl">${label}</div><div class="sv${cls ? ' '+cls : ''}">${val}</div></div>`;
 
-    const uid = `tt-${code}-${rank}`;
+    const uid = `${idPrefix}tt-${code}-${rank}`;
 
     function roundTooltipCell(label, pts, round, ttId, cls) {
         const roundInfo = round
@@ -950,10 +1035,11 @@ function buildStatCardRow(rank, tagColor, code, name, totalPts, avgPts, ptsPerM,
             </div>`;
     }
 
-    const accCell = `
+    const accTone = isBestAcc ? 'warn' : acc >= 80 ? 'pos' : acc < 60 ? 'neg' : '';
+    const accCell = Number.isFinite(acc) && Number.isFinite(totalExp) ? `
         <div class="sc">
             <div class="sl">ACCURACY_XPT</div>
-            <div class="sv ${accClass(acc)}" style="display:flex;align-items:center;gap:.3rem;">
+            <div class="sv ${accTone}" style="display:flex;align-items:center;gap:.3rem;">
                 ${acc.toFixed(0)}%
                 <span class="xpt-tooltip-wrap" onclick="toggleXptTooltip('${uid}')">
                     <i class="bi bi-info-circle xpt-info-icon"></i>
@@ -963,7 +1049,7 @@ function buildStatCardRow(rank, tagColor, code, name, totalPts, avgPts, ptsPerM,
                     </span>
                 </span>
             </div>
-        </div>`;
+        </div>` : `<div class="sc"><div class="sl">ACCURACY_XPT</div><div class="sv">-</div></div>`;
 
     return `
         <div class="stat-card-row px-2 pb-2 pt-1 ${isTop ? 'stat-card-row--winner' : ''}">
@@ -984,13 +1070,13 @@ function buildStatCardRow(rank, tagColor, code, name, totalPts, avgPts, ptsPerM,
             </div>
             ${buildStatsAccordion(`${uid}-stats`, `<div class="stat-secondary">
                 <div class="stat-sec-row">
-                    ${sc('AVG_PTS/RND', avgPts.toFixed(1), avgPts < 0 ? 'neg' : '')}
-                    ${sc('PTS/M',   ptsPerM.toFixed(1), ptsPerM < 0 ? 'neg' : '')}
+                    ${sc('AVG_PTS/RND', avgPts.toFixed(1), isBestAvgPts ? 'warn' : avgPts < 0 ? 'neg' : '')}
+                    ${sc('PTS/M',   ptsPerM.toFixed(1), isBestPtsPerM ? 'warn' : ptsPerM < 0 ? 'neg' : '')}
                     ${accCell}
                 </div>
                 <div class="stat-sec-row">
                     ${sc('SELECTED', selCount !== null ? (totalPlayers !== null ? selCount + '/' + totalPlayers : selCount) : '—', !selCount || selCount == 0 ? 'muted' : '')}
-                    ${roundTooltipCell('HIGHEST_PTS', bestP, bestR, `${uid}-best`, bestP < 0 ? 'neg' : '')}
+                    ${roundTooltipCell('HIGHEST_PTS', bestP, bestR, `${uid}-best`, isBestHighestPts ? 'warn' : bestP < 0 ? 'neg' : '')}
                     ${roundTooltipCell('LOWEST_PTS',  worstP, worstR, `${uid}-worst`, worstP < 0 ? 'neg' : '')}
                 </div>
                 <div class="stat-sec-row">

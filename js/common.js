@@ -12,6 +12,174 @@ let nextRound    = null;
 
 function league() { return STATE[activeKey]; }
 
+function driverConstructorAtRound(code, roundId, drivers, rounds, transfers = []) {
+    const driver = drivers?.[code];
+    if (!driver) return null;
+    const selectedIndex = rounds?.findIndex(round => round.id === roundId) ?? -1;
+    if (selectedIndex < 0) return driver.constructor ?? null;
+    let constructor = driver.constructor ?? null;
+    const roundGroups = groupTransfersByRound(transfers, rounds);
+    const firstEntry = roundGroups.find(group =>
+        group.events.some(transfer => transfer.in === code) &&
+        !roundGroups.some(previous => previous.index <= group.index &&
+            previous.events.some(transfer => transfer.out === code))
+    );
+    if (firstEntry && selectedIndex < firstEntry.index) constructor = null;
+    for (const group of roundGroups) {
+        if (group.index > selectedIndex) break;
+        const incoming = group.events.find(transfer => transfer.in === code);
+        if (incoming) constructor = incoming.constructor ?? null;
+        else if (group.events.some(transfer => transfer.out === code)) constructor = null;
+    }
+    return constructor;
+}
+
+function driverConstructorBeforeRound(code, roundId, drivers, rounds, transfers = []) {
+    const roundIndex = rounds?.findIndex(round => round.id === roundId) ?? -1;
+    if (roundIndex <= 0) return drivers?.[code]?.constructor ?? null;
+    return driverConstructorAtRound(code, rounds[roundIndex - 1].id, drivers, rounds, transfers);
+}
+
+function groupTransfersByRound(transfers, rounds) {
+    const groups = new Map();
+    (transfers ?? []).forEach(transfer => {
+        const index = rounds?.findIndex(round => round.id === transfer?.round) ?? -1;
+        if (index < 0 || !transfer || (!transfer.out && !transfer.in)) return;
+        if (!groups.has(index)) groups.set(index, []);
+        groups.get(index).push(transfer);
+    });
+    return [...groups.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([index, events]) => ({ index, events }));
+}
+
+function transferPriceAtRound(code, roundId, rounds, transfers = []) {
+    const roundIndex = rounds?.findIndex(round => round.id === roundId) ?? -1;
+    if (roundIndex < 0) return null;
+    let price = null;
+    for (const transfer of transfers ?? []) {
+        if (transfer?.in !== code) continue;
+        const eventIndex = rounds.findIndex(round => round.id === transfer.round);
+        if (eventIndex === roundIndex && Number.isFinite(transfer.price)) price = transfer.price;
+        if (eventIndex === roundIndex + 1 && Number.isFinite(transfer.previous_price)) price = transfer.previous_price;
+    }
+    return price;
+}
+
+function priceAtRound(code, type, roundId, rounds, results) {
+    const roundIndex = rounds?.findIndex(round => round.id === roundId) ?? -1;
+    if (roundIndex < 0) return null;
+    let price = null;
+    for (let index = 0; index <= roundIndex; index++) {
+        const value = results?.[rounds[index].id]?.[type]?.[code]?.price;
+        if (value != null && Number.isFinite(Number(value))) price = Number(value);
+    }
+    return price;
+}
+
+function transferEntryPrice(code, transfers, rounds, results) {
+    const transfer = (transfers ?? []).find(event => event?.in === code);
+    if (!transfer) return null;
+    return priceAtRound(code, 'drivers', transfer.round, rounds, results);
+}
+
+function applyFantasyTransferGroup(team, events) {
+    const replace = code => {
+        if (!code) return code;
+        const transfer = events.find(event => event.out && event.out === code);
+        return transfer ? (transfer.in ?? null) : code;
+    };
+    return {
+        captain: replace(team.captain),
+        drivers: team.drivers.map(replace).filter(Boolean),
+        constructors: [...team.constructors],
+    };
+}
+
+function fantasyTransfersForTeam(startTeam, transfers, rounds) {
+    let roster = new Set([startTeam.captain, ...startTeam.drivers].filter(Boolean));
+    const applicable = [];
+    for (const group of groupTransfersByRound(transfers, rounds)) {
+        const events = group.events.filter(event => event.out && roster.has(event.out));
+        if (!events.length) continue;
+        applicable.push(...events);
+        for (const event of events) roster.delete(event.out);
+        for (const event of events) if (event.in) roster.add(event.in);
+    }
+    return applicable;
+}
+
+function activeSwapTransferEvents(playerTransfers, transfers) {
+    const processedEvents = new Set();
+    const eventsToShow = [];
+    for (const move of playerTransfers ?? []) {
+        if (!move?.round || !move.out || !move.in) continue;
+        const moveKey = `${move.round}:${move.out}:${move.in}`;
+        if (processedEvents.has(moveKey)) continue;
+        const roundEvents = (transfers ?? []).filter(event => event?.round === move.round);
+        const selected = roundEvents.find(event => event.out === move.out && event.in === move.in);
+        if (!selected || !roundEvents.some(other =>
+            other !== selected && other.out === selected.in && other.in === selected.out
+        )) continue;
+        const pair = roundEvents.filter(event =>
+            event === selected || (event.out === selected.in && event.in === selected.out)
+        );
+        pair.forEach(event => processedEvents.add(`${event.round}:${event.out}:${event.in}`));
+        eventsToShow.push(...pair);
+    }
+    return eventsToShow.length ? eventsToShow : null;
+}
+
+function renderTransferRowsHtml(playerTransfers, transfers, rounds, drivers) {
+    const moves = (playerTransfers ?? []).filter(event => event?.out || event?.in);
+    if (!moves.length) return '';
+    const escape = value => String(value ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    const roundTag = roundId => {
+        const round = rounds?.find(item => item.id === roundId);
+        return round
+            ? `<img src="https://flagcdn.com/w40/${escape(round.cc ?? 'un')}.png" width="16" height="11" class="flag-inline me-1">R${escape(round.n)}`
+            : '';
+    };
+    const tag = (code, constructor) => {
+        const color = constructor && /^[a-z\d-]+$/i.test(constructor)
+            ? `var(--${constructor.toLowerCase()})`
+            : 'var(--border)';
+        return `<div class="driver-tag" style="border-color:${color}">${escape(code)}</div>`;
+    };
+    const displayEvents = activeSwapTransferEvents(moves, transfers) ?? moves;
+    const rows = displayEvents.map(event => {
+            const outConstructor = drivers?.[event.out]
+                ? (event.constructor ?? driverConstructorBeforeRound(event.out, event.round, drivers, rounds, transfers))
+                : event.out;
+            const inConstructor = drivers?.[event.in]
+                ? (event.constructor ?? driverConstructorAtRound(event.in, event.round, drivers, rounds, transfers))
+                : event.in;
+            return `<div class="hub-row price-row">
+                <div class="d-flex align-items-center">${event.out ? `${tag(event.out, outConstructor)}<i class="bi bi-arrow-down-short neg ms-1"></i><span class="neg diff-small">OUT</span>` : ''}</div>
+                <div class="d-flex align-items-center justify-content-end">${event.in ? `${tag(event.in, inConstructor)}<i class="bi bi-arrow-up-short pos ms-1"></i><span class="pos diff-small">IN</span>` : ''}</div>
+                <div class="d-flex align-items-center justify-content-end">${roundTag(event.round)}</div>
+            </div>`;
+        }).join('');
+    return `<div class="hub-row price-row hub-row-hd detail-section-sep"><div>TRANSFERS</div><div></div><div class="text-end">ROUND</div></div>${rows}`;
+}
+
+function fantasyTeamAtRound(startTeam, transfers, roundId, rounds) {
+    const selectedIndex = rounds?.findIndex(round => round.id === roundId) ?? -1;
+    let team = {
+        captain: startTeam.captain,
+        drivers: [...startTeam.drivers],
+        constructors: [...startTeam.constructors],
+    };
+    if (selectedIndex < 0) return team;
+    for (const group of groupTransfersByRound(transfers, rounds)) {
+        if (group.index > selectedIndex) break;
+        team = applyFantasyTransferGroup(team, group.events);
+    }
+    return team;
+}
+
 // ── SESSION CONSTANTS ─────────────────────────────────────
 const SESSION_DURATION = {
     fp1:  60 * 60 * 1000,

@@ -1,16 +1,70 @@
+let historySeasonTeamBudget = 100;
+let historySeasonTeamUseInit = true;
+let historyPlayerFilter = "";
+let currentHistoryStatsCtx = null;
+let currentHistoryStandingsCtx = null;
+
+function refreshHistorySeasonTeam() {
+  const el = document.getElementById("hist-season-team-wrap");
+  if (!el || !currentHistoryStatsCtx) return;
+  currentHistoryStatsCtx.budget = historySeasonTeamBudget;
+  currentHistoryStatsCtx.useInit = historySeasonTeamUseInit;
+  el.innerHTML = buildSeasonTeamInner(currentHistoryStatsCtx);
+}
+
+globalThis.setHistorySeasonTeamBudget = (v) => {
+  historySeasonTeamBudget = Number.isFinite(v) && v > 0 ? v : 100;
+  refreshHistorySeasonTeam();
+};
+
+globalThis.toggleHistorySeasonTeamPrice = () => {
+  historySeasonTeamUseInit = !historySeasonTeamUseInit;
+  refreshHistorySeasonTeam();
+};
+
+globalThis.toggleHistoryStatsDropdown = () => {
+  document.getElementById("hist-stats-dd-player")?.classList.toggle("open");
+};
+
+globalThis.closeHistoryStatsDropdown = () => {
+  document.getElementById("hist-stats-dd-player")?.classList.remove("open");
+};
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#hist-stats-dd-player")) globalThis.closeHistoryStatsDropdown();
+}, true);
+
+globalThis.setHistoryStatsPlayerFilter = (val) => {
+  historyPlayerFilter = val;
+  if (!currentHistoryStatsCtx) return;
+  currentHistoryStatsCtx.playerFilter = val;
+  const doneRounds = currentHistoryStatsCtx.rounds.filter(
+    (r) => currentHistoryStatsCtx.isRoundComplete(r) || currentHistoryStatsCtx.isRoundPartial(r)
+  );
+  const filterEl = document.getElementById("hist-stats-player-filter");
+  if (filterEl) filterEl.outerHTML = buildPlayerFilter(currentHistoryStatsCtx);
+  const dSec = document.getElementById("hist-stats-driver-section");
+  const cSec = document.getElementById("hist-stats-constructor-section");
+  const pSec = document.getElementById("hist-stats-player-section");
+  if (dSec) dSec.outerHTML = buildDriverStats(doneRounds, currentHistoryStatsCtx);
+  if (cSec) cSec.outerHTML = buildConstructorStats(doneRounds, currentHistoryStatsCtx);
+  if (pSec) pSec.outerHTML = buildPlayerStats(doneRounds, currentHistoryStatsCtx);
+};
+
 globalThis.renderHistory = function renderHistory() {
   const wrap = document.getElementById("history-wrap");
   if (!wrap) return;
 
   const currentSeason = {
     year: REG.season,
+    rounds: REG.rounds,
+    transfers: REG.transfers ?? [],
     standings: league().players.map((p) => ({
       code: p.code,
       name: p.name,
       rank: p.rank,
       points: p.totalPts,
-      roster: p.team,
-      transfers: p.transfers,
+      roster: p.startTeam ?? p.team,
     })),
   };
 
@@ -22,6 +76,17 @@ globalThis.renderHistory = function renderHistory() {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#039;");
+  const centerCarouselCard = (carousel, card, behavior = "smooth") => {
+    if (!carousel || !card) return;
+    const carouselRect = carousel.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    const left = carousel.scrollLeft + cardRect.left - carouselRect.left -
+      (carousel.clientWidth - cardRect.width) / 2;
+    carousel.scrollTo({
+      left: Math.max(0, Math.min(carousel.scrollWidth - carousel.clientWidth, left)),
+      behavior,
+    });
+  };
 
   const firstRecorded = (player) => `${player.firstYear}`;
 
@@ -138,16 +203,30 @@ globalThis.renderHistory = function renderHistory() {
     });
   }
 
-  if (model.longestPodiumStreak) {
+  if (model.bestWinStreak) {
     summaryCards.push({
-      icon: "bi-award",
+      icon: "bi-fire",
       tone: "warn",
-      label: "LONGEST_PODIUM_STREAK",
-      value: model.longestPodiumStreak.length,
-      unit: model.longestPodiumStreak.length === 1 ? "SEASON" : "SEASONS",
-      subs: model.longestPodiumStreak.leaders.map((leader) => ({
+      label: "BEST_WIN_STREAK",
+      value: model.bestWinStreak.length,
+      unit: "WINS",
+      subs: model.bestWinStreak.leaders.map((leader) => ({
         code: leader.code,
-        extra: `${leader.startYear}-${leader.endYear}`,
+        extra: `${leader.year} · R${String(leader.startRound.n).padStart(2, "0")}–R${String(leader.endRound.n).padStart(2, "0")}`,
+      })),
+    });
+  }
+
+  if (model.bestRound) {
+    summaryCards.push({
+      icon: "bi-flag",
+      tone: "pos",
+      label: "BEST_ROUND",
+      value: model.bestRound.points,
+      unit: "PTS",
+      subs: model.bestRound.leaders.map((leader) => ({
+        code: leader.code,
+        extra: `${leader.year} · R${String(leader.round.n).padStart(2, "0")} ${leader.round.name ?? ""}`.trim(),
       })),
     });
   }
@@ -201,20 +280,39 @@ globalThis.renderHistory = function renderHistory() {
     (card) => card.label === "CHAMPIONSHIP_WINS"
   );
   const championshipStandings = championshipWinsCard?.subs ?? [];
+  const championshipYearsByPlayer = new Map();
+  for (const season of model.seasons) {
+    const champion = season.standings?.find((standing) => standing.rank === 1);
+    if (!champion) continue;
+    const years = championshipYearsByPlayer.get(champion.code) ?? [];
+    years.push(season.year);
+    championshipYearsByPlayer.set(champion.code, years);
+  }
+  championshipYearsByPlayer.forEach((years) => years.sort((a, b) => a - b));
   const championshipWinsHtml = championshipWinsCard
     ? `<div class="banner history-championship-wins mb-4">
         ${championshipStandings.length ? `
         <div class="history-wins-board">
-          ${championshipStandings.map((player) => {
-            const rank = championshipWinsCard.subs.indexOf(player) + 1;
-            const barWidth = championshipWinsCard.value > 0
-              ? Math.min(100, player.titles / championshipWinsCard.value * 100)
-              : 0;
-            return `<div class="history-wins-row">
-              <span class="history-wins-rank">#${rank}</span>
-              <span class="history-wins-code">${escapeHtml(player.code)}</span>
-              <span class="history-wins-bar"><span style="width:${barWidth}%"></span></span>
-              <span class="history-wins-value${rank === 1 ? " history-wins-value--leader" : ""}">${escapeHtml(player.titles)}<small>TITLES</small></span>
+          ${championshipStandings.map((player, index) => {
+            const rank = index + 1;
+            const titleCount = Math.max(0, Number(player.titles) || 0);
+            const trophiesHtml = Array.from({ length: titleCount }, (_, i) =>
+              `<i class="bi bi-trophy-fill history-wins-trophy" style="--trophy-i:${i}" aria-hidden="true"></i>`
+            ).join("");
+            const detailId = `history-wins-years-${index}`;
+            const yearsHtml = (championshipYearsByPlayer.get(player.code) ?? [])
+              .map((year) => `<span class="history-wins-year">${escapeHtml(year)}</span>`)
+              .join("");
+            const expandable = titleCount > 0;
+            return `<div class="history-wins-item">
+              <div class="history-wins-row${expandable ? " history-standing-main--expand" : ""}"${expandable ? ` role="button" tabindex="0" aria-expanded="false" aria-controls="${detailId}" aria-label="Show title years for ${escapeHtml(player.code)}"` : ""}>
+                <span class="history-wins-rank">#${rank}</span>
+                <span class="history-wins-code">${escapeHtml(player.code)}</span>
+                <span class="history-wins-trophies" aria-label="${escapeHtml(titleCount)} titles">${trophiesHtml}</span>
+                <span class="history-wins-value${rank === 1 ? " history-wins-value--leader" : ""}">${escapeHtml(player.titles)}<small>TITLES</small></span>
+                ${expandable ? '<i class="bi bi-chevron-down s-chevron"></i>' : ""}
+              </div>
+              ${expandable ? `<div class="history-wins-detail" id="${detailId}" hidden>${yearsHtml}</div>` : ""}
             </div>`;
           }).join("")}
         </div>` : ""}
@@ -233,13 +331,163 @@ globalThis.renderHistory = function renderHistory() {
     return /^[a-zA-Z0-9-]+$/.test(raw) ? raw.toLowerCase() : "cad";
   };
 
+  const buildHistoryStatsCtx = (seasonYear) => {
+    const isActiveSeason = Number(seasonYear) === Number(REG.season) &&
+      Array.isArray(REG.rounds) && REG.rounds.length > 0;
+    const makeCtx = (drivers, constructors, rounds, results, players, transfers = []) => {
+      const latestForSeason = (code, type) => {
+        let price = null;
+        for (const r of rounds) {
+          if (type === "drivers") {
+            const transferPrice = transferPriceAtRound(code, r.id, rounds, transfers);
+            if (transferPrice != null) price = transferPrice;
+          }
+          const entry = results[r.id]?.[type]?.[code];
+          if (entry?.price != null) price = entry.price;
+        }
+        return price;
+      };
+      return {
+        drivers,
+        constructors,
+        rounds,
+        transfers,
+        results,
+        players,
+        playerFilter: players.some((p) => p.code === historyPlayerFilter) ? historyPlayerFilter : "",
+        idPrefix: "hist-",
+        filterDropdownId: "hist-stats-dd-player",
+        filterToggleFn: "toggleHistoryStatsDropdown",
+        filterCloseFn: "closeHistoryStatsDropdown",
+        filterSetFn: "setHistoryStatsPlayerFilter",
+        latestPrice: latestForSeason,
+        isRoundComplete: (r) => results[r.id]?.updated_to === "r",
+        isRoundPartial: (r) => {
+          const upd = results[r.id]?.updated_to;
+          return Boolean(upd && upd !== "r" && !PRE_RACE_SESSIONS.has(upd));
+        },
+        budget: historySeasonTeamBudget,
+        useInit: historySeasonTeamUseInit,
+        budgetFn: "setHistorySeasonTeamBudget",
+        toggleFn: "toggleHistorySeasonTeamPrice",
+        wrapId: "hist-season-team-wrap",
+      };
+    };
+
+    if (isActiveSeason) {
+      return makeCtx(REG.drivers, REG.constructors, REG.rounds, RESULTS, league().players, REG.transfers);
+    }
+
+    const yearData = HISTORY?.[String(seasonYear)];
+    const results = HISTORY_POINTS?.[String(seasonYear)];
+    const champ = yearData?.championships?.find((c) => c?.key === activeKey);
+    if (!yearData?.drivers || !yearData?.constructors ||
+        !Array.isArray(yearData?.rounds) || !results || !champ?.players?.length) {
+      return null;
+    }
+
+    const roundsList = yearData.rounds;
+    const seasonTransfers = yearData.transfers ?? [];
+    const latestInSeason = (code, type) => {
+      let price = null;
+      for (const r of roundsList) {
+        if (type === "drivers") {
+          const transferPrice = transferPriceAtRound(code, r.id, roundsList, seasonTransfers);
+          if (transferPrice != null) price = transferPrice;
+        }
+        const entry = results[r.id]?.[type]?.[code];
+        if (entry?.price != null) price = entry.price;
+      }
+      return price;
+    };
+
+    const players = champ.players
+      .filter((pl) => pl?.team?.captain && Array.isArray(pl.team.drivers) && Array.isArray(pl.team.constructors))
+      .map((pl) => {
+        const startTeam = pl.team;
+        const team = fantasyTeamAtRound(startTeam, seasonTransfers, roundsList.at(-1)?.id, roundsList);
+        const rounds = {};
+        let totalPts = 0;
+        let totalExp = 0;
+        let totalExpAvailable = true;
+
+        roundsList.forEach((r, ri) => {
+          const rd = results[r.id];
+          if (!rd) return;
+          const active = fantasyTeamAtRound(startTeam, seasonTransfers, r.id, roundsList);
+          let rPts = 0;
+          let rExp = 0;
+          let roundExpAvailable = true;
+          const driverBreakdown = {};
+          const constructorBreakdown = {};
+          [active.captain, ...active.drivers].forEach((d) => {
+            const isCap = d === active.captain;
+            const base = rd.drivers?.[d];
+            if (!base) { roundExpAvailable = false; return; }
+            rPts += isCap ? base.pts * 2 : base.pts;
+            if (Number.isFinite(base.exp)) rExp += isCap ? base.exp * 2 : base.exp;
+            else roundExpAvailable = false;
+            driverBreakdown[d] = { pts: base.pts, exp: Number.isFinite(base.exp) ? base.exp : null, isCap };
+          });
+          active.constructors.forEach((c) => {
+            const base = rd.constructors?.[c];
+            if (!base) { roundExpAvailable = false; return; }
+            rPts += base.pts;
+            if (Number.isFinite(base.exp)) rExp += base.exp;
+            else roundExpAvailable = false;
+            constructorBreakdown[c] = { pts: base.pts, exp: Number.isFinite(base.exp) ? base.exp : null };
+          });
+          const acc = !roundExpAvailable ? null : rExp !== 0 ? Math.max(0, 100 - Math.abs(rPts - rExp) / Math.abs(rExp) * 100) : 0;
+          rounds[r.id] = { pts: rPts, exp: roundExpAvailable ? rExp : null, acc, drivers: driverBreakdown, constructors: constructorBreakdown };
+          totalPts += rPts;
+          if (roundExpAvailable) totalExp += rExp;
+          else totalExpAvailable = false;
+        });
+
+        const allDrivers = [team.captain, ...team.drivers];
+        const startDrivers = [startTeam.captain, ...startTeam.drivers];
+        const budgetInit = startDrivers.reduce((s, d) => s + (yearData.drivers[d]?.init_price ?? 0), 0)
+          + startTeam.constructors.reduce((s, c) => s + (yearData.constructors[c]?.init_price ?? 0), 0);
+        const budgetCurr = allDrivers.reduce((s, d) => s + (latestInSeason(d, "drivers") ?? yearData.drivers[d]?.init_price ?? 0), 0)
+          + team.constructors.reduce((s, c) => s + (latestInSeason(c, "constructors") ?? yearData.constructors[c]?.init_price ?? 0), 0);
+
+        const totalAcc = !totalExpAvailable ? null : totalExp !== 0
+          ? Math.max(0, 100 - Math.abs(totalPts - totalExp) / Math.abs(totalExp) * 100)
+          : 0;
+        return { ...pl, startTeam, team, rounds, totalPts, totalExp: totalExpAvailable ? totalExp : null, totalAcc, budgetInit, budgetCurr, wins: 0 };
+      });
+
+    if (!players.length) return null;
+
+    roundsList.filter((r) => results[r.id]?.updated_to === "r").forEach((r) => {
+      let best = -Infinity;
+      let winners = [];
+      players.forEach((p) => {
+        const rp = p.rounds[r.id]?.pts ?? -Infinity;
+        if (rp > best) { best = rp; winners = [p.code]; }
+        else if (rp === best) winners.push(p.code);
+      });
+      winners.forEach((code) => {
+        const p = players.find((x) => x.code === code);
+        if (p) p.wins++;
+      });
+    });
+
+    return makeCtx(yearData.drivers, yearData.constructors, roundsList, results, players, seasonTransfers);
+  };
+
   const renderSeasonSection = (season) => {
     const ranked = [...(season.standings ?? [])].sort((a, b) =>
       (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER)
     );
     const drivers = season.drivers ?? null;
     const constructors = season.constructors ?? null;
-
+    const seasonRounds = season.rounds ?? (Number(season.year) === Number(REG.season)
+      ? REG.rounds
+      : HISTORY?.[String(season.year)]?.rounds ?? []);
+    const seasonResults = Number(season.year) === Number(REG.season)
+      ? RESULTS
+      : HISTORY_POINTS?.[String(season.year)] ?? {};
     const renderRosterRows = (codes, type, roster, playerTransfers) => {
       const catalog = type === "drivers" ? drivers : constructors;
       const transfers = (playerTransfers ?? [])
@@ -263,13 +511,16 @@ globalThis.renderHistory = function renderHistory() {
         seen.add(code);
         const nextTransfers = transfers.filter((item) => item.out === code);
         const item = catalog[code];
-        const initPrice = Number(item.init_price);
+        const incomingTransfer = isIn ? transfers.find((transfer) => transfer.in === code) : null;
+        const initPrice = incomingTransfer
+          ? (transferEntryPrice(code, transfers, seasonRounds, seasonResults) ?? Number(item.init_price))
+          : Number(item.init_price);
         const currentPrice = season.prices?.[type]?.[code];
         const currentPriceHtml = Number.isFinite(currentPrice)
           ? `${diffHtml(currentPrice - initPrice, true)}<span>${currentPrice.toFixed(1)}M</span>`
           : "—";
         const color = type === "drivers"
-          ? tagColor(code, item?.constructor)
+          ? tagColor(code, incomingTransfer?.constructor ?? item.constructor)
           : tagColor(code, code);
         const arrows = (isIn
           ? '<i class="bi bi-arrow-up-short pos ms-1"></i><span class="pos diff-small">IN</span>'
@@ -287,11 +538,16 @@ globalThis.renderHistory = function renderHistory() {
         nextTransfers.forEach((transfer) => emit(transfer.in, true));
       };
 
-      codes.forEach((code) => emit(rootOf(code)));
+      const orderedCodes = type === "drivers"
+        ? sortDriverCodesByPrice(codes, (code) =>
+            season.prices?.drivers?.[code] ?? catalog[code]?.init_price ?? 0)
+        : codes;
+      orderedCodes.forEach((code) => emit(rootOf(code)));
       return html;
     };
 
-    const standingRows = ranked.map((seasonPlayer, playerIndex) => {
+    const historyDetailIds = {};
+    const historyStandingRows = ranked.map((seasonPlayer, playerIndex) => {
       const hasCatalogMetadata = (catalog) =>
         !!catalog &&
         typeof catalog === "object" &&
@@ -335,18 +591,19 @@ globalThis.renderHistory = function renderHistory() {
 
       if (canExpand) {
         const captain = roster.captain || null;
+        const playerTransfers = fantasyTransfersForTeam(roster, season.transfers, seasonRounds);
         const rosterDrivers = [...new Set([captain, ...(roster.drivers ?? [])].filter(Boolean))];
         const driverRows = renderRosterRows(
           rosterDrivers,
           "drivers",
           roster,
-          seasonPlayer.transfers,
+          playerTransfers,
         );
         const constructorRows = renderRosterRows(
           roster.constructors ?? [],
           "constructors",
           roster,
-          seasonPlayer.transfers,
+          playerTransfers,
         );
         const initTotal = rosterDrivers.reduce(
           (sum, code) => sum + Number(drivers[code]?.init_price ?? 0), 0
@@ -370,40 +627,15 @@ globalThis.renderHistory = function renderHistory() {
         const currentTotalHtml = currentTotal == null
           ? "—"
           : `${diffHtml(currentTotal - initTotal, true)}<span>${currentTotal.toFixed(1)}M</span>`;
-        const transferRows = (seasonPlayer.transfers ?? [])
-          .filter((transfer) => transfer?.out || transfer?.captain)
-          .map((transfer) => {
-            if (transfer.captain && !transfer.out && !transfer.in) {
-              return `<div class="hub-row price-row">
-                <div class="driver-tag" style="border-color:var(--${tagColor(transfer.captain, drivers[transfer.captain]?.constructor)})">${escapeHtml(transfer.captain)} <span class="history-transfer-label">CAPTAIN</span></div>
-                <div></div>
-                <div class="text-right">${escapeHtml(transfer.round ? String(transfer.round).replace(/[-_]/g, " ").toUpperCase() : "")}</div>
-              </div>`;
-            }
-            const outCode = transfer.out || "";
-            const inCode = transfer.in || "";
-            const outColor = drivers[outCode]
-              ? tagColor(outCode, drivers[outCode].constructor)
-              : tagColor(outCode, outCode);
-            const inColor = drivers[inCode]
-              ? tagColor(inCode, drivers[inCode].constructor)
-              : tagColor(inCode, inCode);
-            const round = season.year === REG.season
-              ? REG.rounds.find((item) => item.id === transfer.round)
-              : null;
-            const roundLabel = round
-              ? `<img src="https://flagcdn.com/w40/${escapeHtml(round.cc ?? "un")}.png" width="16" height="11" class="flag-inline me-1">R${escapeHtml(round.n)}`
-              : transfer.round
-                ? `ROUND · ${escapeHtml(String(transfer.round).replace(/[-_]/g, " ").toUpperCase())}`
-                : "";
-            return `<div class="hub-row price-row">
-              <div class="d-flex align-items-center"><div class="driver-tag" style="border-color:var(--${outColor})">${escapeHtml(outCode)}</div><i class="bi bi-arrow-down-short neg ms-1"></i><span class="neg diff-small">OUT</span></div>
-              <div class="d-flex align-items-center justify-content-end"><div class="driver-tag" style="border-color:var(--${inColor})">${escapeHtml(inCode)}</div><i class="bi bi-arrow-up-short pos ms-1"></i><span class="pos diff-small">IN</span></div>
-              <div class="d-flex align-items-center justify-content-end">${roundLabel}</div>
-            </div>`;
-          }).join("");
+        const transferRows = renderTransferRowsHtml(
+          playerTransfers,
+          season.transfers,
+          seasonRounds,
+          drivers,
+        );
 
         detail = `<div class="standings-detail" id="${detailId}" role="region" aria-label="Roster details for ${escapeHtml(seasonPlayer.code)}" hidden>
+          ${renderTeamNameSection(seasonPlayer.name)}
           <div class="hub-row price-row hub-row-hd">
             <div>DRIVER</div><div>INIT</div><div>CURR</div>
           </div>
@@ -417,11 +649,7 @@ globalThis.renderHistory = function renderHistory() {
             <div class="detail-total-col"><div class="detail-total-val">${initTotal.toFixed(1)}M</div></div>
             <div class="detail-total-col"><div class="detail-total-val detail-total-curr">${currentTotalHtml}</div></div>
           </div>
-          ${transferRows ? `
-          <div class="hub-row price-row hub-row-hd detail-section-sep">
-              <div>TRANSFERS</div><div></div><div class="text-end">ROUND</div>
-          </div>
-          ${transferRows}` : ""}
+          ${transferRows}
           <div class="detail-copy-row">
             <button class="price-toggle" data-copy="${rosterDrivers.map(escapeHtml).join("+")}" onclick="copyTeamClipboard(this)">
               <span class="d-flex flex-column align-items-center lh-sm"><span><i class="bi bi-clipboard me-1"></i>COPY</span><span>DRIVERS</span></span>
@@ -433,41 +661,61 @@ globalThis.renderHistory = function renderHistory() {
         </div>`;
       }
 
-      const seasonLeaderPoints = ranked[0]?.points ?? 0;
-      const pointsGap = seasonPlayer.points - seasonLeaderPoints;
-      const gapHtml = seasonPlayer.rank === 1
-        ? '<span class="pos gap-leader">LEADER</span>'
-        : `<span class="neg">${escapeHtml(pointsGap)}</span>`;
+      historyDetailIds[seasonPlayer.code] = canExpand ? detailId : null;
+      return { ...seasonPlayer, detailHtml: detail };
+    });
+    currentHistoryStandingsCtx = { players: historyStandingRows, detailIds: historyDetailIds };
 
-      return `<div class="standings-row${seasonPlayer.rank === 1 ? " standings-row--leader" : ""}">
-        <div class="standings-main${canExpand ? " history-standing-main--expand" : ""}"
-          data-player-code="${escapeHtml(seasonPlayer.code)}"
-          ${canExpand ? `role="button" tabindex="0" aria-expanded="false" aria-controls="${detailId}" aria-label="Show roster details for ${escapeHtml(seasonPlayer.code)}"` : ""}>
-          <div class="s-rank-wrap"><div class="s-rank">${escapeHtml(seasonPlayer.rank)}</div></div>
-          <div class="s-name"><div class="s-name-inner"><div class="s-code">${escapeHtml(seasonPlayer.code)}</div>${seasonPlayer.name ? `<div class="s-player-name">${escapeHtml(seasonPlayer.name)}</div>` : ""}</div></div>
-          <div class="s-pts${seasonPlayer.rank === 1 ? " leader-pts" : ""}">${escapeHtml(seasonPlayer.points)}</div>
-          <div class="s-wins">${seasonPlayer.wins ?? "—"}</div>
-          <div class="s-gap">${gapHtml}</div>
-          ${canExpand ? '<i class="bi bi-chevron-down s-chevron ms-2"></i>' : ""}
-        </div>
-        ${detail}
-      </div>`;
-    }).join("");
+    const statsCtx = buildHistoryStatsCtx(season.year);
+    currentHistoryStatsCtx = statsCtx;
+    const doneRounds = statsCtx
+      ? statsCtx.rounds.filter((r) => statsCtx.isRoundComplete(r) || statsCtx.isRoundPartial(r))
+      : [];
+    const seasonStatsHtml = statsCtx && doneRounds.length
+      ? `<div class="history-season-stats">
+          ${buildSeasonRecords(statsCtx.players, doneRounds, statsCtx)}
+          ${buildPlayerFilter(statsCtx)}
+          ${buildStatsShortcuts(statsCtx)}
+          ${buildDriverStats(doneRounds, statsCtx)}
+          ${buildConstructorStats(doneRounds, statsCtx)}
+          ${buildPlayerStats(doneRounds, statsCtx)}
+          <div class="mt-4">${buildSeasonTeamInsights(statsCtx)}</div>
+          ${buildTeamBuilder(statsCtx)}
+        </div>`
+      : "";
 
-    return `<section class="history-season mb-4 mt-4">
-            ${
-      ranked.length
-        ? `<div class="b">
-                    <div class="standings-header">
-                      <div class="label text-center">#</div><div class="label">PLAYER</div>
-                      <div class="label text-right">PTS</div><div class="label text-right">W</div>
-                      <div class="label text-right">GAP</div>
-                    </div>
-                    ${standingRows}
-                   </div>`
-        : '<div class="history-record-empty muted">NO_STANDINGS</div>'
-    }
-        </section>`;
+    const overviewHtml = ranked.length
+      ? `<div id="hist-standings-wrap"></div>
+        ${statsCtx?.rounds?.length ? `<div class="label mt-4 mb-2"><i class="bi bi-r-square me-2"></i>RACE_EXPLORER</div>
+          <div class="carousel-wrap">
+            <div class="carousel-controls">
+              <button type="button" class="c-arrow" data-history-race-shift="-3" aria-label="Previous races"><i class="bi bi-chevron-left"></i></button>
+              <div class="scrubber" data-history-race-scrubber><div class="scrubber-track"><div class="scrubber-fill"></div><div class="scrubber-thumb"></div></div></div>
+              <button type="button" class="c-arrow" data-history-race-shift="3" aria-label="Next races"><i class="bi bi-chevron-right"></i></button>
+            </div>
+            <div id="hist-carousel" class="carousel">${statsCtx.rounds.map((r, i) => {
+              const isComplete = statsCtx.isRoundComplete(r);
+              const status = isComplete ? 'completed' : r.status === 'cancelled' ? 'cancelled' : statsCtx.results[r.id] ? 'current' : 'upcoming';
+              return buildRaceCard(r, status, i === 0, {
+                dataAttribute: 'data-history-round', role: 'button', tabindex: '0',
+              });
+            }).join('')}</div>
+          </div>
+          <div id="hist-hub-wrap" class="mt-3"></div>` : ''}`
+      : '<div class="history-record-empty muted">NO_STANDINGS</div>';
+
+    return `<section class="history-season mb-4">
+      <nav class="nav-tabs-db history-season-tabs pt-3 mb-0" aria-label="Season views">
+        <button class="nav-tab active" type="button" data-history-tab="overview"><i class="bi bi-grid"></i><span>OVERVIEW</span></button>
+        <button class="nav-tab" type="button" data-history-tab="stats"><i class="bi bi-graph-up"></i><span>STATISTICS</span></button>
+        <button class="nav-tab" type="button" data-history-tab="h2h"><i class="bi bi-arrows-collapse"></i><span>HEAD-TO-HEAD</span></button>
+      </nav>
+      <div class="history-season-pane active mt-4" data-history-pane="overview">${overviewHtml}</div>
+      <div class="history-season-pane mt-4" data-history-pane="stats">${seasonStatsHtml || '<div class="stats-empty label">NO_DATA_YET</div>'}</div>
+      <div class="history-season-pane mt-4" data-history-pane="h2h">${statsCtx
+        ? '<div id="hist-h2h-wrap"></div>'
+        : '<div class="stats-empty label">NO_DATA_YET</div>'}</div>
+    </section>`;
   };
 
   const titleOrdinalByYear = new Map();
@@ -479,33 +727,29 @@ globalThis.renderHistory = function renderHistory() {
         titleCountsByPlayer.set(champion.code, titleCount);
         titleOrdinalByYear.set(season.year, titleCount);
   }
-  const newestSeasonYear = model.seasons[0]?.year ?? null;
   let selectedHistoryYear = model.seasons[0]?.year ?? null;
-  const historyYearCards = model.seasons.map((season) => {
+  const seasonCount = model.seasons.length;
+  const historyYearCardWidth = seasonCount >= 2
+    ? "calc((100% - .65rem) / 2)"
+    : "100%";
+  const historyYearCards = model.seasons.map((season, index) => {
         const standings = season.standings ?? [];
         const champion = standings.find((standing) => standing.rank === 1);
         const selected = season.year === selectedHistoryYear;
-        const isNewest = season.year === newestSeasonYear;
-        const isCompleted = !isNewest || (
-          Number(season.year) === Number(REG.season) && isSeasonOver()
-        );
         const isLegacy = Number(season.year) < Number(REG.season);
-        return `<button type="button" class="history-year-card${selected ? " active" : ""}${isCompleted ? " is-completed" : ""}"
-            data-season-year="${escapeHtml(season.year)}" aria-pressed="${selected}">
-            <span class="history-year-card-year">
-              <span class="dot ${isCompleted ? "dot-completed" : "dot-current"}"></span>
-              ${escapeHtml(season.year)}
-              ${isLegacy ? '<span class="history-year-card-legacy">LEGACY</span>' : ""}
+        return `<div class="history-year-card${selected ? " active" : ""}${model.seasons.length > 1 ? " history-year-card--has-next" : ""}"
+            data-season-year="${escapeHtml(season.year)}" role="button" tabindex="0" aria-pressed="${selected}">
+            ${isLegacy ? '<span class="history-year-card-legacy">L</span>' : ""}
+            <span class="history-year-card-year">${escapeHtml(season.year)}</span>
+            <span class="history-year-card-winner">
+              ${champion ? `${escapeHtml(champion.code)}<span class="history-year-card-title"><i class="bi bi-trophy-fill history-year-card-trophy" aria-hidden="true"></i>x${escapeHtml(titleOrdinalByYear.get(season.year))}</span>` : "NO_STANDINGS"}
             </span>
-            <span class="history-year-card-winner">${champion ? escapeHtml(champion.code) : "NO_STANDINGS"}</span>
-            ${champion ? `<span class="history-year-card-title text-muted">TITLE_NR_${titleOrdinalByYear.get(season.year)}</span>` : ""}
-            <span class="history-year-card-status">${isCompleted ? "COMPLETED" : "CURRENT"}</span>
-          </button>`;
+          </div>`;
   }).join("");
   const historySeasonExplorer = model.seasons.length
         ? `<div class="history-season-explorer">
-            <div class="history-year-controls">
-              <button type="button" class="c-arrow" data-history-year-shift="-3" aria-label="Previous seasons">
+            ${model.seasons.length > 1 ? `<div class="history-year-controls">
+              <button type="button" class="c-arrow" data-history-year-shift="-1" aria-label="Previous season">
                 <i class="bi bi-chevron-left"></i>
               </button>
               <div class="scrubber history-year-scrubber" id="history-year-scrubber"
@@ -516,11 +760,11 @@ globalThis.renderHistory = function renderHistory() {
                   <div class="scrubber-thumb"></div>
                 </div>
               </div>
-              <button type="button" class="c-arrow" data-history-year-shift="3" aria-label="Next seasons">
+              <button type="button" class="c-arrow" data-history-year-shift="1" aria-label="Next season">
                 <i class="bi bi-chevron-right"></i>
               </button>
-            </div>
-            <div class="history-year-carousel" id="history-year-carousel">${historyYearCards}</div>
+            </div>` : ""}
+            <div class="history-year-carousel${seasonCount >= 2 ? " has-multiple" : ""}" id="history-year-carousel" style="--history-year-card-width:${historyYearCardWidth}">${historyYearCards}</div>
           </div>`
         : '<div class="history-record-empty muted">NO_DATA</div>';
   const initialHistorySeason = model.seasons.find(
@@ -541,7 +785,58 @@ globalThis.renderHistory = function renderHistory() {
     });
   };
   const bindSeasonDetailRows = (root) => {
+    if (root?.querySelector("#hist-standings-wrap") && currentHistoryStandingsCtx) {
+      renderStandings(currentHistoryStandingsCtx, "hist-standings-wrap");
+    }
     root?.querySelectorAll(".history-standing-main--expand").forEach(bindHistoryDetailRow);
+    root?.querySelectorAll("[data-history-tab]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const tab = button.dataset.historyTab;
+        root.querySelectorAll("[data-history-tab]").forEach((item) => item.classList.toggle("active", item === button));
+        root.querySelectorAll("[data-history-pane]").forEach((pane) => pane.classList.toggle("active", pane.dataset.historyPane === tab));
+      });
+    });
+    root?.querySelectorAll("[data-history-round]").forEach((button) => {
+      const select = () => {
+        root.querySelectorAll("[data-history-round]").forEach((item) => item.classList.toggle("active", item === button));
+        centerCarouselCard(raceCarousel, button);
+        renderHub(currentHistoryStatsCtx, "hist-hub-wrap", button.dataset.historyRound);
+      };
+      button.addEventListener("click", select);
+      button.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(); }
+      });
+    });
+    const raceCarousel = root?.querySelector("#hist-carousel");
+    const raceScrubber = root?.querySelector("[data-history-race-scrubber]");
+    const syncHistoryRaceScrubber = () => {
+      if (!raceCarousel || !raceScrubber) return;
+      const max = raceCarousel.scrollWidth - raceCarousel.clientWidth;
+      const progress = max > 0 ? (raceCarousel.scrollLeft / max) * 100 : 0;
+      raceScrubber.querySelector(".scrubber-fill").style.width = `${progress}%`;
+      raceScrubber.querySelector(".scrubber-thumb").style.left = `${progress}%`;
+    };
+    raceCarousel?.addEventListener("scroll", syncHistoryRaceScrubber, { passive: true });
+    root?.querySelectorAll("[data-history-race-shift]").forEach((button) => {
+      button.addEventListener("click", () => {
+        raceCarousel?.scrollBy({ left: Number(button.dataset.historyRaceShift) * 114, behavior: "smooth" });
+      });
+    });
+    raceScrubber?.addEventListener("click", (event) => {
+      const bounds = raceScrubber.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+      if (raceCarousel) raceCarousel.scrollLeft = ratio * (raceCarousel.scrollWidth - raceCarousel.clientWidth);
+      syncHistoryRaceScrubber();
+    });
+    requestAnimationFrame(() => {
+      centerCarouselCard(raceCarousel, root?.querySelector("[data-history-round].active"), "auto");
+      syncHistoryRaceScrubber();
+    });
+    const firstRound = root?.querySelector("[data-history-round]");
+    if (firstRound && currentHistoryStatsCtx) renderHub(currentHistoryStatsCtx, "hist-hub-wrap", firstRound.dataset.historyRound);
+    if (root?.querySelector("#hist-h2h-wrap") && currentHistoryStatsCtx) {
+      renderH2H(currentHistoryStatsCtx, "hist-h2h-wrap");
+    }
   };
   const selectHistorySeason = (year) => {
     const season = model.seasons.find((entry) => entry.year === year);
@@ -560,11 +855,11 @@ globalThis.renderHistory = function renderHistory() {
 
     const activeCard = [...wrap.querySelectorAll(".history-year-card")]
       .find((card) => Number(card.dataset.seasonYear) === year);
-    activeCard?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    centerCarouselCard(wrap.querySelector("#history-year-carousel"), activeCard);
   };
   wrap.innerHTML = `
         <section class="mb-4 mt-4">
-            <div class="label mb-3"><i class="bi bi-trophy me-2"></i>ALL_TIME_POINTS</div>
+            <div class="label mt-4 mb-2"><i class="bi bi-trophy me-2"></i>ALL_TIME_POINTS</div>
             <div class="b">
                 <div class="standings-header history-all-time-header">
                     <div class="label text-center">#</div><div class="label">PLAYER</div>
@@ -574,12 +869,12 @@ globalThis.renderHistory = function renderHistory() {
             </div>
         </section>
         <section class="mb-4">
-            <div class="label mb-3"><i class="bi bi-trophy me-2"></i>CHAMPIONSHIP_WINS</div>
+            <div class="label mt-4 mb-2"><i class="bi bi-trophy me-2"></i>CHAMPIONSHIP_WINS</div>
             ${championshipWinsHtml}
-            <div class="label mb-3"><i class="bi bi-award me-2"></i>CHAMPIONSHIP_RECORDS</div>
+            <div class="label mt-4 mb-2"><i class="bi bi-award me-2"></i>CHAMPIONSHIP_RECORDS</div>
             ${summaryGrid}
         </section>
-        <div class="label mb-3" style="display:flex;justify-content:space-between;align-items:center;min-height:1.6rem">
+        <div class="label history-section-label mt-4 mb-2">
           <span><i class="bi bi-calendar3 me-2"></i>SEASON_EXPLORER</span>
           <button type="button" id="btn-goto-history-recent" data-history-go-recent class="btn-goto-current" style="display:none">
             <i class="bi bi-record-circle me-1"></i>RECENT
@@ -590,9 +885,16 @@ globalThis.renderHistory = function renderHistory() {
 
   bindSeasonDetailRows(wrap.querySelector("#history-selected-season"));
   wrap.querySelectorAll(".history-all-time-main").forEach(bindHistoryDetailRow);
+  wrap.querySelectorAll(".history-wins-row").forEach(bindHistoryDetailRow);
   wrap.querySelectorAll(".history-year-card").forEach((card) => {
     card.addEventListener("click", () => {
       selectHistorySeason(Number(card.dataset.seasonYear));
+    });
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        selectHistorySeason(Number(card.dataset.seasonYear));
+      }
     });
   });
 
@@ -630,12 +932,12 @@ globalThis.renderHistory = function renderHistory() {
   wrap.querySelectorAll("[data-history-year-shift]").forEach((button) => {
     button.addEventListener("click", () => {
       if (!yearCarousel) return;
-      const cardWidth = yearCarousel.querySelector(".history-year-card")?.getBoundingClientRect().width ?? 0;
-      const gap = Number.parseFloat(getComputedStyle(yearCarousel).gap) || 0;
-      yearCarousel.scrollBy({
-        left: Number(button.dataset.historyYearShift) * (cardWidth + gap),
-        behavior: "smooth",
-      });
+      const cards = [...yearCarousel.querySelectorAll(".history-year-card")];
+      const selectedIndex = cards.findIndex((card) =>
+        Number(card.dataset.seasonYear) === selectedHistoryYear
+      );
+      const next = cards[selectedIndex + Number(button.dataset.historyYearShift)];
+      if (next) selectHistorySeason(Number(next.dataset.seasonYear));
     });
   });
   yearScrubber?.addEventListener("click", (event) => {
@@ -658,6 +960,10 @@ globalThis.renderHistory = function renderHistory() {
     });
   });
   requestAnimationFrame(() => {
+    const selectedCard = yearCarousel?.querySelector(
+      `.history-year-card[data-season-year="${selectedHistoryYear}"]`
+    );
+    centerCarouselCard(yearCarousel, selectedCard, "auto");
     syncHistoryYearScrubber();
     updateRecentSeasonButton();
   });
