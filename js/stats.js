@@ -378,8 +378,6 @@ function buildSeasonTeamInner(ctx = null) {
     const BUDGET = c.budget;
     const useInit = c.useInit;
     const rounds = c.rounds.filter(r => c.isRoundComplete(r));
-    const latestRoundId = [...c.rounds].reverse().find(r => c.results?.[r.id])?.id;
-
     const header = `<div class="label mb-2"><i class="bi bi-stars me-2"></i>SEASON_INSIGHTS</div>`;
     if (!rounds.length) {
         return `${header}<div class="stats-empty label mb-4">NO_COMPLETED_ROUNDS_YET</div>`;
@@ -419,7 +417,7 @@ function buildSeasonTeamInner(ctx = null) {
     const dRows = team.drv.map(d => {
         const isCap = d === team.captain;
         const pts   = isCap ? d.pts * 2 : d.pts;
-        const con   = (driverConstructorAtRound(d.code, latestRoundId, c.drivers, c.rounds, c.transfers) ?? 'border').toLowerCase();
+        const con   = (c.drivers[d.code]?.constructor ?? 'border').toLowerCase();
         return `
             <div class="hub-row">
                 <div class="driver-tag" style="border-color:var(--${con})">
@@ -491,7 +489,6 @@ function buildTeamBuilder(ctx = null) {
 function buildTeamBuilderInner(ctx = currentBuilderCtx) {
     const c = getStatsCtx(ctx);
     const rounds = seasonRounds(c);
-    const latestRoundId = [...c.rounds].reverse().find(r => c.results?.[r.id])?.id;
     const header = `<div class="label mb-2"><i class="bi bi-sliders me-2"></i>TEAM_BUILDER</div>`;
     if (!rounds.length) {
         return `${header}<div class="stats-empty label mb-4">NO_COMPLETED_ROUNDS_YET</div>`;
@@ -520,7 +517,7 @@ function buildTeamBuilderInner(ctx = currentBuilderCtx) {
 
     // same chips/tags as the rest of the tab: team-coloured driver-tag (+ X2 chip for the captain)
     const tagColor = (kind, code) => kind === 'd'
-        ? (driverConstructorAtRound(code, latestRoundId, c.drivers, c.rounds, c.transfers) ?? 'border').toLowerCase()
+        ? (c.drivers[code]?.constructor ?? 'border').toLowerCase()
         : code.toLowerCase();
     const nameOf = (kind, code) => kind === 'd'
         ? shortName(c.drivers[code]?.name ?? '')
@@ -722,8 +719,6 @@ function buildDriverStats(rounds, ctx = null) {
     const c            = getStatsCtx(ctx);
     const allPlayers   = c.players;
     const totalPlayers = allPlayers.length || 1;
-    const latestRoundId = [...c.rounds].reverse().find(r => c.results?.[r.id])?.id;
-
     let drivers = Object.entries(c.drivers).map(([code, info]) => {
         let totalPts = 0, totalExp = 0, expAvailable = true, count = 0, bestP = -Infinity, worstP = Infinity, bestR = null, worstR = null;
         const roundBreakdown = [];
@@ -748,8 +743,7 @@ function buildDriverStats(rounds, ctx = null) {
         const selCount = allPlayers.filter(p =>
             activeRoster([p.team.captain, ...p.team.drivers], p).includes(code)
         ).length;
-        const constructor = driverConstructorAtRound(code, latestRoundId, c.drivers, c.rounds, c.transfers);
-        return { code, name: info.name, con: (constructor ?? 'border').toLowerCase(),
+        return { code, name: info.name, con: (info.constructor ?? 'border').toLowerCase(),
             totalPts, totalExp: expAvailable ? totalExp : null, initP, currP, priceDiff: currP - initP,
             avgPts, ptsPerM: currP > 0 ? totalPts / currP : 0, acc, bestP, worstP, bestR, worstR, selCount, totalPlayers, roundBreakdown };
     }).filter(Boolean).sort((a, b) => b.totalPts - a.totalPts);

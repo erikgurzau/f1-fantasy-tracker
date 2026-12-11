@@ -212,7 +212,8 @@ globalThis.renderHistory = function renderHistory() {
       unit: "WINS",
       subs: model.bestWinStreak.leaders.map((leader) => ({
         code: leader.code,
-        extra: `${leader.year} · R${String(leader.startRound.n).padStart(2, "0")}–R${String(leader.endRound.n).padStart(2, "0")}`,
+        extra: String(leader.year),
+        roundInfo: { start: leader.startRound, end: leader.endRound },
       })),
     });
   }
@@ -226,7 +227,8 @@ globalThis.renderHistory = function renderHistory() {
       unit: "PTS",
       subs: model.bestRound.leaders.map((leader) => ({
         code: leader.code,
-        extra: `${leader.year} · R${String(leader.round.n).padStart(2, "0")} ${leader.round.name ?? ""}`.trim(),
+        extra: String(leader.year),
+        roundInfo: { start: leader.round, end: leader.round },
       })),
     });
   }
@@ -259,11 +261,32 @@ globalThis.renderHistory = function renderHistory() {
     });
   }
 
-  const renderSummarySubs = (card) => card.subs.map((player) => {
+  const renderSummaryRoundTooltip = (roundInfo, tooltipId) => {
+    const { start, end } = roundInfo;
+    const sameRound = start.id === end.id;
+    const title = sameRound
+      ? `ROUND_${pad(start.n)}`
+      : `R${pad(start.n)} → R${pad(end.n)}`;
+    const roundRows = (sameRound ? [start] : [start, end]).map((round) => `
+      <span style="display:flex;align-items:center;gap:.35rem;margin-top:3px">
+        <img src="https://flagcdn.com/w40/${escapeHtml(round.cc ?? "un")}.png" width="20" height="13" style="border:1px solid var(--border)">
+        <span style="font-size:.78rem;color:var(--text-main)">${escapeHtml(round.name ?? "").toUpperCase()}</span>
+      </span>`).join("");
+    return `<span class="xpt-tooltip-wrap" onclick="toggleXptTooltip('${tooltipId}')">
+      <i class="bi bi-info-circle xpt-info-icon"></i>
+      <span class="xpt-tooltip" id="${tooltipId}">
+        <span class="xpt-tooltip-label">${title}</span>${roundRows}
+      </span>
+    </span>`;
+  };
+  const renderSummarySubs = (card) => card.subs.map((player, index) => {
       const extra = player.extra ? escapeHtml(player.extra) : "";
+      const roundInfo = player.roundInfo
+        ? renderSummaryRoundTooltip(player.roundInfo, `history-record-${card.label.toLowerCase()}-${index}`)
+        : "";
       return `<span class="rec-sub-row">
         <span class="rec-sub"><span class="fw-bold">${escapeHtml(player.code)}</span></span>
-        ${extra ? `<span class="rec-sub-extra muted text-uppercase">${extra}</span>` : ""}
+        ${extra ? `<span class="rec-sub-extra muted text-uppercase">${extra}</span>` : ""}${roundInfo}
       </span>`;
     }).join("");
   const renderSummaryCard = (card) => {
@@ -306,7 +329,7 @@ globalThis.renderHistory = function renderHistory() {
             const expandable = titleCount > 0;
             return `<div class="history-wins-item">
               <div class="history-wins-row${expandable ? " history-standing-main--expand" : ""}"${expandable ? ` role="button" tabindex="0" aria-expanded="false" aria-controls="${detailId}" aria-label="Show title years for ${escapeHtml(player.code)}"` : ""}>
-                <span class="history-wins-rank">#${rank}</span>
+                <span class="history-wins-rank">${rank}</span>
                 <span class="history-wins-code">${escapeHtml(player.code)}</span>
                 <span class="history-wins-trophies" aria-label="${escapeHtml(titleCount)} titles">${trophiesHtml}</span>
                 <span class="history-wins-value${rank === 1 ? " history-wins-value--leader" : ""}">${escapeHtml(player.titles)}<small>TITLES</small></span>

@@ -110,19 +110,27 @@ function fantasyTransfersForTeam(startTeam, transfers, rounds) {
 }
 
 function activeSwapTransferEvents(playerTransfers, transfers) {
+    const moves = (playerTransfers ?? []).filter(move => move?.round && move.out && move.in);
+    const moveKeys = new Set(moves.map(move => `${move.round}:${move.out}:${move.in}`));
     const processedEvents = new Set();
     const eventsToShow = [];
-    for (const move of playerTransfers ?? []) {
+    for (const move of moves) {
         if (!move?.round || !move.out || !move.in) continue;
         const moveKey = `${move.round}:${move.out}:${move.in}`;
         if (processedEvents.has(moveKey)) continue;
         const roundEvents = (transfers ?? []).filter(event => event?.round === move.round);
         const selected = roundEvents.find(event => event.out === move.out && event.in === move.in);
-        if (!selected || !roundEvents.some(other =>
-            other !== selected && other.out === selected.in && other.in === selected.out
-        )) continue;
+        const counterpart = selected && roundEvents.find(other =>
+            other !== selected && other.out === selected.in && other.in === selected.out &&
+            moveKeys.has(`${other.round}:${other.out}:${other.in}`)
+        );
+        if (!selected || !counterpart) {
+            processedEvents.add(moveKey);
+            eventsToShow.push(move);
+            continue;
+        }
         const pair = roundEvents.filter(event =>
-            event === selected || (event.out === selected.in && event.in === selected.out)
+            event === selected || event === counterpart
         );
         pair.forEach(event => processedEvents.add(`${event.round}:${event.out}:${event.in}`));
         eventsToShow.push(...pair);

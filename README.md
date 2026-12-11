@@ -1,8 +1,9 @@
+<br>
 <p align="center">
   <img src="assets/f1ft-no-bg-logo.png" alt="F1FT logo" width="150">
 </p>
 
-<h1 align="center">F1 FANTASY TRACKER</h1>
+<h2 align="center">F1 FANTASY TRACKER</h2>
 
 <p align="center">
   A season-aware command center for your F1 Fantasy league.<br>
