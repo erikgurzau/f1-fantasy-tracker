@@ -53,6 +53,7 @@ function startChampionConfetti(canvas) {
     const ctx    = canvas.getContext('2d');
     const colors = ['#e3b341', '#f0cd75', '#b8892a', '#e8e6e3'];
     let pieces = [];
+    let last = 0;
 
     const resize = () => {
         canvas.width  = canvas.offsetWidth;
@@ -76,16 +77,25 @@ function startChampionConfetti(canvas) {
     // Initial burst from the top, then a steady drizzle
     for (let i = 0; i < 40; i++) pieces.push(spawn(-Math.random() * canvas.height));
 
-    const frame = () => {
+    const frame = (ts) => {
         if (!canvas.isConnected) { championRaf = null; return; }
+        if (canvas.offsetWidth === 0 || canvas.offsetHeight === 0) {
+            last = 0;
+            championRaf = requestAnimationFrame(frame);
+            return;
+        }
+        const wasZero = canvas.width === 0 || canvas.height === 0;
         if (canvas.width !== canvas.offsetWidth || canvas.height !== canvas.offsetHeight) resize();
+        if (wasZero) pieces = Array.from({ length: 40 }, () => spawn(-Math.random() * canvas.height));
+        const dt = Math.min(2.5, last ? (ts - last) / (1000 / 60) : 1);
+        last = ts;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         pieces.forEach((p, i) => {
-            p.sway += 0.025;
-            p.x += p.vx + Math.sin(p.sway) * 0.6;
-            p.y += p.vy;
-            p.rot += p.vr;
+            p.sway += 0.025 * dt;
+            p.x += (p.vx + Math.sin(p.sway) * 0.6) * dt;
+            p.y += p.vy * dt;
+            p.rot += p.vr * dt;
             if (p.y > canvas.height + 20) pieces[i] = spawn(-10);
 
             ctx.save();

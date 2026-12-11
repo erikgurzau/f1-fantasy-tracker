@@ -81,6 +81,7 @@ globalThis.HistoryModel = {
           ? (currentSeason?.transfers ?? yearData.transfers ?? [])
           : (yearData.transfers ?? []),
       };
+      if (yearData.type) season.type = yearData.type;
       if (yearData.drivers) season.drivers = yearData.drivers;
       if (yearData.constructors) season.constructors = yearData.constructors;
       seasonsByYear.set(year, season);
@@ -112,6 +113,7 @@ globalThis.HistoryModel = {
           transfers: currentSeason.transfers ?? [],
         };
         const yearData = historyData?.[String(currentSeason.year)];
+        if (yearData?.type) season.type = yearData.type;
         if (yearData?.drivers) season.drivers = yearData.drivers;
         if (yearData?.constructors) {
           season.constructors = yearData.constructors;

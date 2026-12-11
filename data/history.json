@@ -67,19 +67,26 @@
     "transfers":[
       {"round":"brazil","constructor":"HAA","out":"OCO","in":"CAM"}
     ],
-    "championships": [
-      {"key":"predestinati","name":"PREDESTINATI","players":[
-        {"code":"ERI","team":{"constructors":["MCL","FER"],"captain":"ANT","drivers":["BOR","COL","PER","BOT"]}},
-        {"code":"AMA","team":{"constructors":["FER","VRB"],"captain":"LEC","drivers":["VER","BEA","LAW","PER"]}},
-        {"code":"LOR","team":{"constructors":["MER","VRB"],"captain":"RUS","drivers":["GAS","SAI","OCO","BOT"]}},
-        {"code":"PIE","team":{"constructors":["FER","HAA"],"captain":"LEC","drivers":["PIA","BEA","HUL","LAW"]}}
-      ]},
-      {"key":"mega-f1-rete","name":"MEGA-F1-RETE","players":[
-        {"code":"ERI","team":{"constructors":["MER","FER"],"captain":"LEC","drivers":["LAW","COL","PER","BOT"]}},
-        {"code":"ROS","team":{"constructors":["FER","VRB"],"captain":"VER","drivers":["LEC","BEA","COL","LIN"]}},
-        {"code":"AND","team":{"constructors":["MER","VRB"],"captain":"LEC","drivers":["HAD","SAI","BEA","COL"]}},
-        {"code":"LUC","team":{"constructors":["MER","AUD"],"captain":"LEC","drivers":["HAD","SAI","BEA","LIN"]}}
-      ]}
+    "championships":[
+      {
+        "key":"predestinati","name":"PREDESTINATI",
+        "players":[
+          {"code":"ERI","name":"Kebab Creatine Team","team":{"constructors":["MCL","FER"],"captain":"ANT","drivers":["BOR","COL","PER","BOT"]}},
+          {"code":"PIE","name":"Next Year Since 2008","team":{"constructors":["FER","HAA"],"captain":"LEC","drivers":["PIA","BEA","HUL","LAW"]}},
+          {"code":"AMA","name":"Aman's Siumm 60M Scuderia","team":{"constructors":["FER","VRB"],"captain":"LEC","drivers":["VER","BEA","LAW","PER"]}},
+          {"code":"LOR","name":"PowerBank Mercedes 2026","team":{"constructors":["MER","VRB"],"captain":"RUS","drivers":["GAS","SAI","OCO","BOT"]}}
+        ]
+      },
+      {
+        "key":"mega-f1-rete",
+        "name":"MEGA-F1-RETE",
+        "players":[
+          {"code":"ERI","name":"Pollo e Creatina F1 Team","team":{"constructors":["MER","FER"],"captain":"LEC","drivers":["LAW","COL","PER","BOT"]}},
+          {"code":"ROS","name":"F1 Rosss Team","team":{"constructors":["FER","VRB"],"captain":"VER","drivers":["LEC","BEA","COL","LIN"]}},
+          {"code":"AND","name":"mazespin66666666666666","team":{"constructors":["MER","VRB"],"captain":"LEC","drivers":["HAD","SAI","BEA","COL"]}},
+          {"code":"LUC","name":"SatisF1","team":{"constructors":["MER","AUD"],"captain":"LEC","drivers":["HAD","SAI","BEA","LIN"]}}
+        ]
+      }
     ]
   },
   "2025": {
@@ -159,6 +166,7 @@
     ]
   },
   "2024": {
+    "type":"legacy",
     "championships": [
       {"key":"predestinati","name":"PREDESTINATI","players":[
         {"code":"PIE","points":3755},
@@ -169,6 +177,7 @@
     ]
   },
   "2023": {
+    "type":"legacy",
     "championships": [
       {"key":"predestinati","name":"PREDESTINATI","players":[
         {"code":"PIE","points":4852},
@@ -178,6 +187,7 @@
     ]
   },
   "2022": {
+    "type":"legacy",
     "championships": [
       {"key":"predestinati","name":"PREDESTINATI","players":[
         {"code":"PIE","points":3890},
@@ -187,6 +197,7 @@
     ]
   },
   "2021": {
+    "type":"legacy",
     "championships": [
       {"key":"predestinati","name":"PREDESTINATI","players":[
         {"code":"PIE","points":3412},

@@ -76,16 +76,24 @@ globalThis.renderHistory = function renderHistory() {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#039;");
-  const centerCarouselCard = (carousel, card, behavior = "smooth") => {
-    if (!carousel || !card) return;
-    const carouselRect = carousel.getBoundingClientRect();
-    const cardRect = card.getBoundingClientRect();
-    const left = carousel.scrollLeft + cardRect.left - carouselRect.left -
-      (carousel.clientWidth - cardRect.width) / 2;
-    carousel.scrollTo({
-      left: Math.max(0, Math.min(carousel.scrollWidth - carousel.clientWidth, left)),
-      behavior,
-    });
+  const centerScrollItem = (container, item, behavior = "smooth", axis = "x") => {
+    if (!container || !item) return;
+    const containerRect = container.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    const vertical = axis === "y" || axis === "y-top" || axis === "y-bottom";
+    const current = vertical ? container.scrollTop : container.scrollLeft;
+    const containerSize = vertical ? container.clientHeight : container.clientWidth;
+    const itemStart = vertical ? itemRect.top - containerRect.top : itemRect.left - containerRect.left;
+    const itemSize = vertical ? itemRect.height : itemRect.width;
+    const contentSize = vertical ? container.scrollHeight : container.scrollWidth;
+    const offset = axis === "y-top" ? 0
+      : axis === "y-bottom" ? (containerSize - itemSize)
+      : (containerSize - itemSize) / 2;
+    const target = current + itemStart - offset;
+    const max = contentSize - containerSize;
+    container.scrollTo(vertical
+      ? { top: Math.max(0, Math.min(max, target)), behavior }
+      : { left: Math.max(0, Math.min(max, target)), behavior });
   };
 
   const firstRecorded = (player) => `${player.firstYear}`;
@@ -751,18 +759,14 @@ globalThis.renderHistory = function renderHistory() {
         titleOrdinalByYear.set(season.year, titleCount);
   }
   let selectedHistoryYear = model.seasons[0]?.year ?? null;
-  const seasonCount = model.seasons.length;
-  const historyYearCardWidth = seasonCount >= 2
-    ? "calc((100% - .65rem) / 2)"
-    : "100%";
-  const historyYearCards = model.seasons.map((season, index) => {
+  const historyYearCards = model.seasons.map((season) => {
         const standings = season.standings ?? [];
         const champion = standings.find((standing) => standing.rank === 1);
         const selected = season.year === selectedHistoryYear;
-        const isLegacy = Number(season.year) < Number(REG.season);
-        return `<div class="history-year-card${selected ? " active" : ""}${model.seasons.length > 1 ? " history-year-card--has-next" : ""}"
+        const isLegacy = season.type === "legacy";
+        return `<div class="history-year-card${selected ? " active" : ""}"
             data-season-year="${escapeHtml(season.year)}" role="button" tabindex="0" aria-pressed="${selected}">
-            ${isLegacy ? '<span class="history-year-card-legacy">L</span>' : ""}
+            ${isLegacy ? '<span class="history-year-card-legacy">LEGACY</span>' : ""}
             <span class="history-year-card-year">${escapeHtml(season.year)}</span>
             <span class="history-year-card-winner">
               ${champion ? `${escapeHtml(champion.code)}<span class="history-year-card-title"><i class="bi bi-trophy-fill history-year-card-trophy" aria-hidden="true"></i>x${escapeHtml(titleOrdinalByYear.get(season.year))}</span>` : "NO_STANDINGS"}
@@ -771,23 +775,7 @@ globalThis.renderHistory = function renderHistory() {
   }).join("");
   const historySeasonExplorer = model.seasons.length
         ? `<div class="history-season-explorer">
-            ${model.seasons.length > 1 ? `<div class="history-year-controls">
-              <button type="button" class="c-arrow" data-history-year-shift="-1" aria-label="Previous season">
-                <i class="bi bi-chevron-left"></i>
-              </button>
-              <div class="scrubber history-year-scrubber" id="history-year-scrubber"
-                   role="slider" aria-label="Browse seasons" aria-valuemin="0" aria-valuemax="100"
-                   aria-valuenow="0" tabindex="0">
-                <div class="scrubber-track">
-                  <div class="scrubber-fill"></div>
-                  <div class="scrubber-thumb"></div>
-                </div>
-              </div>
-              <button type="button" class="c-arrow" data-history-year-shift="1" aria-label="Next season">
-                <i class="bi bi-chevron-right"></i>
-              </button>
-            </div>` : ""}
-            <div class="history-year-carousel${seasonCount >= 2 ? " has-multiple" : ""}" id="history-year-carousel" style="--history-year-card-width:${historyYearCardWidth}">${historyYearCards}</div>
+            <div class="history-year-wheel" id="history-year-wheel" role="group" aria-label="Season picker">${historyYearCards}</div>
           </div>`
         : '<div class="history-record-empty muted">NO_DATA</div>';
   const initialHistorySeason = model.seasons.find(
@@ -822,7 +810,7 @@ globalThis.renderHistory = function renderHistory() {
     root?.querySelectorAll("[data-history-round]").forEach((button) => {
       const select = () => {
         root.querySelectorAll("[data-history-round]").forEach((item) => item.classList.toggle("active", item === button));
-        centerCarouselCard(raceCarousel, button);
+      centerScrollItem(raceCarousel, button);
         renderHub(currentHistoryStatsCtx, "hist-hub-wrap", button.dataset.historyRound);
       };
       button.addEventListener("click", select);
@@ -852,7 +840,7 @@ globalThis.renderHistory = function renderHistory() {
       syncHistoryRaceScrubber();
     });
     requestAnimationFrame(() => {
-      centerCarouselCard(raceCarousel, root?.querySelector("[data-history-round].active"), "auto");
+      centerScrollItem(raceCarousel, root?.querySelector("[data-history-round].active"), "auto");
       syncHistoryRaceScrubber();
     });
     const firstRound = root?.querySelector("[data-history-round]");
@@ -861,7 +849,7 @@ globalThis.renderHistory = function renderHistory() {
       renderH2H(currentHistoryStatsCtx, "hist-h2h-wrap");
     }
   };
-  const selectHistorySeason = (year) => {
+  const selectHistorySeason = (year, center = true) => {
     const season = model.seasons.find((entry) => entry.year === year);
     if (!season) return;
 
@@ -876,9 +864,15 @@ globalThis.renderHistory = function renderHistory() {
       card.setAttribute("aria-pressed", String(selected));
     });
 
-    const activeCard = [...wrap.querySelectorAll(".history-year-card")]
-      .find((card) => Number(card.dataset.seasonYear) === year);
-    centerCarouselCard(wrap.querySelector("#history-year-carousel"), activeCard);
+    if (center) {
+      const wheel = wrap.querySelector("#history-year-wheel");
+      const cards = [...wrap.querySelectorAll(".history-year-card")];
+      const activeCard = cards.find((card) => Number(card.dataset.seasonYear) === year);
+      const isFirst = activeCard && cards[0] === activeCard;
+      const isLast = activeCard && cards[cards.length - 1] === activeCard;
+      const axis = isFirst ? "y-top" : isLast ? "y-bottom" : "y";
+      centerScrollItem(wheel, activeCard, "smooth", axis);
+    }
   };
   wrap.innerHTML = `
         <section class="mb-4 mt-4">
@@ -899,9 +893,13 @@ globalThis.renderHistory = function renderHistory() {
         </section>
         <div class="label history-section-label mt-4 mb-2">
           <span><i class="bi bi-calendar3 me-2"></i>SEASON_EXPLORER</span>
-          <button type="button" id="btn-goto-history-recent" data-history-go-recent class="btn-goto-current" style="display:none">
-            <i class="bi bi-record-circle me-1"></i>RECENT
-          </button>
+          <div class="history-season-label-controls">
+            <button type="button" class="history-wheel-btn" data-history-year-shift="-1" aria-label="Previous season"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
+            <button type="button" class="history-wheel-btn" data-history-year-shift="1" aria-label="Next season"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+            <button type="button" id="btn-goto-history-recent" data-history-go-recent class="btn-goto-current" style="display:none">
+              <i class="bi bi-record-circle me-1"></i>RECENT
+            </button>
+          </div>
         </div>
         ${historySeasonExplorer}
         ${historySeasonDetail}`;
@@ -921,73 +919,82 @@ globalThis.renderHistory = function renderHistory() {
     });
   });
 
-  const yearCarousel = wrap.querySelector("#history-year-carousel");
-  const yearScrubber = wrap.querySelector("#history-year-scrubber");
+  const yearWheel = wrap.querySelector("#history-year-wheel");
   const recentSeasonButton = wrap.querySelector("[data-history-go-recent]");
+  let yearWheelScrollTimer = null;
+  const updateYearWheelEdge = () => {
+    if (!yearWheel) return;
+    const max = yearWheel.scrollHeight - yearWheel.clientHeight;
+    yearWheel.classList.toggle("at-start", yearWheel.scrollTop <= 2);
+    yearWheel.classList.toggle("at-end", max <= 2 || yearWheel.scrollTop >= max - 2);
+  };
   const updateRecentSeasonButton = () => {
-    if (!recentSeasonButton || !yearCarousel) return;
-    const recentCard = [...yearCarousel.querySelectorAll(".history-year-card")]
+    if (yearWheel) updateYearWheelEdge();
+    if (!recentSeasonButton || !yearWheel) return;
+    const recentCard = [...yearWheel.querySelectorAll(".history-year-card")]
       .find((card) => Number(card.dataset.seasonYear) === Number(newestSeasonYear));
     if (!recentCard) {
       recentSeasonButton.style.display = "none";
       return;
     }
-    const carouselRect = yearCarousel.getBoundingClientRect();
+    const wheelRect = yearWheel.getBoundingClientRect();
     const cardRect = recentCard.getBoundingClientRect();
-    const isVisible = cardRect.left < carouselRect.right && cardRect.right > carouselRect.left;
+    const isVisible = cardRect.top < wheelRect.bottom && cardRect.bottom > wheelRect.top;
     recentSeasonButton.style.display = isVisible ? "none" : "inline-flex";
   };
-  const syncHistoryYearScrubber = () => {
-    if (!yearCarousel || !yearScrubber) return;
-    const max = yearCarousel.scrollWidth - yearCarousel.clientWidth;
-    const progress = max > 0 ? (yearCarousel.scrollLeft / max) * 100 : 0;
-    yearScrubber.querySelector(".scrubber-fill").style.width = `${progress}%`;
-    yearScrubber.querySelector(".scrubber-thumb").style.left = `${progress}%`;
-    yearScrubber.setAttribute("aria-valuenow", String(Math.round(progress)));
+  const selectCenteredSeason = () => {
+    if (!yearWheel) return;
+    const cards = [...yearWheel.querySelectorAll(".history-year-card")];
+    if (!cards.length) return;
+    const wheelRect = yearWheel.getBoundingClientRect();
+    const center = wheelRect.top + wheelRect.height / 2;
+    const centered = cards.reduce((closest, card) => {
+      const rect = card.getBoundingClientRect();
+      const distance = Math.abs(rect.top + rect.height / 2 - center);
+      return !closest || distance < closest.distance ? { card, distance } : closest;
+    }, null)?.card;
+    const year = Number(centered?.dataset.seasonYear);
+    if (Number.isFinite(year) && year !== selectedHistoryYear) selectHistorySeason(year, false);
   };
-  yearCarousel?.addEventListener("scroll", () => {
-    syncHistoryYearScrubber();
+  yearWheel?.addEventListener("scroll", () => {
     updateRecentSeasonButton();
+    clearTimeout(yearWheelScrollTimer);
+    yearWheelScrollTimer = setTimeout(selectCenteredSeason, 140);
   }, { passive: true });
   recentSeasonButton?.addEventListener("click", () => {
     if (newestSeasonYear !== null) selectHistorySeason(newestSeasonYear);
   });
   wrap.querySelectorAll("[data-history-year-shift]").forEach((button) => {
     button.addEventListener("click", () => {
-      if (!yearCarousel) return;
-      const cards = [...yearCarousel.querySelectorAll(".history-year-card")];
-      const selectedIndex = cards.findIndex((card) =>
-        Number(card.dataset.seasonYear) === selectedHistoryYear
-      );
-      const next = cards[selectedIndex + Number(button.dataset.historyYearShift)];
+      const cards = [...(yearWheel?.querySelectorAll(".history-year-card") ?? [])];
+      const index = cards.findIndex((card) => Number(card.dataset.seasonYear) === selectedHistoryYear);
+      const next = cards[index + Number(button.dataset.historyYearShift || 0)];
       if (next) selectHistorySeason(Number(next.dataset.seasonYear));
     });
   });
-  yearScrubber?.addEventListener("click", (event) => {
-    if (!yearCarousel) return;
-    const rect = yearScrubber.getBoundingClientRect();
-    const progress = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    yearCarousel.scrollTo({
-      left: progress * (yearCarousel.scrollWidth - yearCarousel.clientWidth),
-      behavior: "smooth",
-    });
-  });
-  yearScrubber?.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  yearWheel?.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     event.preventDefault();
-    const cardWidth = yearCarousel?.querySelector(".history-year-card")?.getBoundingClientRect().width ?? 0;
-    const gap = yearCarousel ? Number.parseFloat(getComputedStyle(yearCarousel).gap) || 0 : 0;
-    yearCarousel?.scrollBy({
-      left: (event.key === "ArrowRight" ? 1 : -1) * (cardWidth + gap),
-      behavior: "smooth",
-    });
+    const cards = [...yearWheel.querySelectorAll(".history-year-card")];
+    const focusedIndex = cards.indexOf(event.target.closest(".history-year-card"));
+    const selectedIndex = cards.findIndex((card) =>
+      Number(card.dataset.seasonYear) === selectedHistoryYear
+    );
+    const index = focusedIndex >= 0 ? focusedIndex : selectedIndex;
+    const next = cards[index + (event.key === "ArrowDown" ? 1 : -1)];
+    if (!next) return;
+    selectHistorySeason(Number(next.dataset.seasonYear));
+    next.focus();
   });
   requestAnimationFrame(() => {
-    const selectedCard = yearCarousel?.querySelector(
+    const cards = [...(yearWheel?.querySelectorAll(".history-year-card") ?? [])];
+    const selectedCard = yearWheel?.querySelector(
       `.history-year-card[data-season-year="${selectedHistoryYear}"]`
     );
-    centerCarouselCard(yearCarousel, selectedCard, "auto");
-    syncHistoryYearScrubber();
+    const isFirst = selectedCard && cards[0] === selectedCard;
+    const isLast = selectedCard && cards[cards.length - 1] === selectedCard;
+    const axis = isFirst ? "y-top" : isLast ? "y-bottom" : "y";
+    centerScrollItem(yearWheel, selectedCard, "auto", axis);
     updateRecentSeasonButton();
   });
 };

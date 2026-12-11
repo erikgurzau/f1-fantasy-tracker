@@ -12,39 +12,55 @@
     gap:.75rem; margin-bottom:.75rem;
 }
 .history-section-label { display:flex; justify-content:space-between; align-items:center; min-height:1.6rem; }
+.history-season-label-controls { display:inline-flex; align-items:center; gap:.4rem; margin-left:auto; }
+.history-wheel-btn {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:1.6rem; height:1.6rem; padding:0;
+    border:1px solid var(--border); background:var(--bg-surface); color:var(--text-muted);
+    cursor:pointer; font:inherit; line-height:1;
+}
+.history-wheel-btn:hover { background:var(--bg-hover); color:var(--text-main); }
+.history-wheel-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .history-season-tabs {
     width:100%; margin-left:0; margin-right:0; padding-left:0; padding-right:0;
 }
 .history-season-pane { display:none; }
 .history-season-pane.active { display:block; }
 .history-year-controls {
-    display:flex; align-items:center; gap:.6rem;
+    display:flex; align-items:center; justify-content:center; gap:.6rem;
     padding:.2rem 0; margin-bottom:.5rem;
 }
-.history-year-carousel {
-    display:flex; gap:.65rem; overflow-x:auto;
-    scroll-snap-type:x mandatory; scrollbar-width:none;
-    padding:2px 4px 6px;
+.history-year-wheel {
+    --history-wheel-item-height:4.5rem;
+    --history-wheel-gap:.3rem;
+    --history-wheel-max-height:calc(var(--history-wheel-item-height) * 2.4 + var(--history-wheel-gap) * 1.4);
+    box-sizing:border-box;
+    display:flex; flex-direction:column; gap:var(--history-wheel-gap);
+    max-height:var(--history-wheel-max-height); overflow-y:auto; overscroll-behavior:contain;
+    scroll-snap-type:y mandatory;
+    scrollbar-width:none; padding:0 4px;
     -webkit-overflow-scrolling:touch;
+    mask-image:linear-gradient(to bottom,transparent 0,#000 15%,#000 85%,transparent 100%);
 }
-.history-year-carousel.has-multiple::before,
-.history-year-carousel.has-multiple::after {
-    content:""; flex:0 0 calc((100% - var(--history-year-card-width)) / 2 - .65rem);
-}
-.history-year-carousel::-webkit-scrollbar { display:none; }
+.history-year-wheel::-webkit-scrollbar { display:none; }
+.history-year-wheel.at-start { mask-image:linear-gradient(to bottom,#000 0,#000 85%,transparent 100%); }
+.history-year-wheel.at-end { mask-image:linear-gradient(to bottom,transparent 0,#000 15%,#000 100%); }
+.history-year-wheel.at-start.at-end { mask-image:none; }
 .history-year-card {
-    flex:0 0 var(--history-year-card-width, 100%); width:var(--history-year-card-width, 100%);
-    scroll-snap-align:center;
+    box-sizing:border-box; flex:0 0 var(--history-wheel-item-height); width:100%; height:var(--history-wheel-item-height);
+    scroll-snap-align:center; scroll-snap-stop:always;
     position:relative; overflow:hidden;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.35rem;
     border:1px solid var(--border); background:var(--bg-surface);
     color:var(--text-main); padding:.8rem;
     font:inherit; text-align:center; cursor:pointer;
-    transition:border-color .15s, background .15s;
+    opacity:.52; transform:scale(.94);
+    transition:border-color .15s, background .15s, opacity .15s, transform .15s;
 }
-.history-year-card:hover { background:var(--bg-hover); }
+.history-year-card:hover { background:var(--bg-hover); opacity:.78; }
 .history-year-card.active {
     border:2px solid var(--accent);
+    opacity:1; transform:scale(1);
 }
 .history-year-card:not(.active) > :not(.history-year-card-legacy),
 .history-year-card:not(.active) .history-year-card-title,
@@ -54,10 +70,10 @@
 }
 .history-year-card.active .history-year-card-year { color:var(--accent); }
 .history-year-card-legacy {
-    position:absolute; top:.45rem; right:.5rem;
+    position:absolute; top:50%; right:.5rem; transform:translateY(-50%);
     border:1px solid var(--neg); background:var(--neg);
     color:#111314; padding:0 .2rem; margin-left:auto;
-    font-size:.52rem; font-weight:bold; line-height:1.4; letter-spacing:.04em;
+    font-size:.6rem; font-weight:bold; line-height:1.4; letter-spacing:.04em;
 }
 .history-year-card-winner { display:flex; align-items:center; justify-content:center; gap:.4rem; font-size:.82rem; font-weight:700; line-height:1; white-space:nowrap; }
 .history-year-card-title { display:inline-flex; align-items:baseline; gap:.25rem; color:var(--text-muted); font-size:.7rem; font-weight:400; }
@@ -69,15 +85,21 @@
 .history-all-time-main { cursor:pointer; }
 .standings-detail.history-player-detail { padding:0; }
 .history-player-stats .stat-sec-row { grid-template-columns:repeat(2, minmax(0, 1fr)); }
-.history-player-stats .stat-sec-row .sc { padding:.55rem .65rem; }
+.history-player-stats .stat-sec-row .sc { padding:.8rem 1.3rem; }
 .history-player-stat--best .sv { color:var(--warn); }
 .history-records-grid { grid-template-columns:1fr; }
+.history-records-grid .rec-cell { border-right:none; }
+@media (min-width: 760px) {
+    .history-records-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .history-records-grid .rec-cell { border-right:1px solid var(--border); }
+    .history-records-grid .rec-cell:nth-child(2n) { border-right:none; }
+}
 .history-championship-wins { overflow:hidden; }
-.history-wins-board { padding:.25rem 1.25rem .35rem; }
+.history-wins-board { padding:0; }
 .history-wins-item:last-child .history-wins-row { border-bottom:0; }
 .history-wins-row {
-    display:grid; grid-template-columns:30px minmax(40px,auto) minmax(30px,1fr) 80px 16px;
-    align-items:center; gap:.75rem; padding:.45rem 0;
+    display:grid; grid-template-columns:20px minmax(40px,auto) minmax(30px,1fr) 80px 16px;
+    align-items:center; gap:.75rem; padding:.65rem .65rem .65rem .4rem;
     border-bottom:1px solid var(--border);
     cursor:pointer;
 }
@@ -126,7 +148,6 @@
 .history-transfer-label { color:var(--text-muted); font-size:.68rem; }
 
 @media (max-width: 620px) {
-    .history-wins-board { padding:.2rem .85rem .3rem; }
     .history-wins-row {
         grid-template-columns:24px minmax(40px,auto) minmax(20px,1fr) 70px 16px;
         gap:.5rem;
