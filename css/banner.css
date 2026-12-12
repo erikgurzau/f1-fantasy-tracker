@@ -12,6 +12,10 @@
     display:flex; align-items:center; gap:.6rem;
     font-weight:700; margin-bottom:.2rem;
 }
+.banner-round-flag img {
+    height:1em; width:1.4em; object-fit:cover;
+    border:1px solid var(--border); flex-shrink:0;
+}
 .banner-completed-tag { font-size:.78rem; color:var(--pos); margin-top:.5rem; }
 .banner-partial-tag   { color:var(--warn); }
 

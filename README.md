@@ -23,7 +23,8 @@
 <p align="center">
   <a href="#the-pit-wall-at-a-glance">FEATURES</a>&nbsp; · &nbsp;
   <a href="#take-a-look-around">SCREENSHOTS</a>&nbsp; · &nbsp;
-  <a href="#run-f1ft-locally">RUN LOCALLY</a>
+  <a href="#access-a-championship">CHAMPIONSHIPS</a>&nbsp; · &nbsp;
+  <a href="#data-files">DATA / JSON</a>
 </p>
 
 <br>
@@ -99,24 +100,137 @@
 
 <br>
 
-## Run F1FT locally
+## Access a championship
 
-F1FT is a static web app. Clone the repository, then serve its root with any local HTTP server:
+F1FT supports multiple leagues (championships). The active league is selected dynamically with the `key` query parameter:
 
-```bash
-git clone https://github.com/erikgurzau/f1-fantasy-tracker.git
-cd f1-fantasy-tracker
-python -m http.server 8000
+```text
+http://<host>/?key=<championship-key>
 ```
 
-Open the Predestinati league in your browser:
+- `<championship-key>` must match a `championships[].key` in `data/registry.json` (for example: `?key=predestinati`).
+- **Missing/unknown key:** the app shows `ACCESS DENIED` and asks for a valid `?key=`.
+- **Admin picker:** open `/?role=admin` to pick a championship from the loaded registry. Confirming redirects to the normal URL with `?key=<selected>` (the `role` param is removed).
+- **Dev note:** `?fake=1` loads `data/points_fake.json` instead of `data/points.json` (useful for local testing).
 
-[http://localhost:8000/?key=predestinati](http://localhost:8000/?key=predestinati)
+## Data files
 
-League keys live in `data/registry.json`. Current season points come from `data/points.json`; archived seasons use `data/<year>_points.json`.
+| File | Purpose |
+|---|---|
+| `data/registry.json` | Current season config: season, calendar, drivers, constructors, transfers, championships. |
+| `data/points.json` | Current season results/prices by round. |
+| `data/history.json` | Archived seasons (catalogs, rounds, transfers, championship rosters/standings). |
+| `data/<year>_points.json` | Archived season points, loaded automatically for each 4-digit year key in `history.json` (a missing file is skipped). |
+| `data/points_fake.json` | Optional fake points used only with `?fake=1`. |
 
+## JSON reference
 
+### `data/registry.json`
 
+Main keys:
+
+- `season` - season year (number).
+- `drivers` - map by driver code: `{ "name", "init_price", "constructor" }`.
+- `constructors` - map by constructor code: `{ "name", "init_price" }`.
+- `rounds` - calendar. Each round contains:
+  - `id` - round identifier (used as the key in points files, e.g. `"australia"`).
+  - `n` - round number.
+  - `name`, `cc` (country code), `date`.
+  - `fmt` - `"std"` (standard) or `"spr"` (sprint).
+  - `sessions` - ISO datetimes with timezone offset:
+    - `std`: `fp1`, `fp2`, `fp3`, `q`, `r`
+    - `spr`: `fp1`, `sq`, `sr`, `q`, `r`
+- `transfers` - global season transfers/events (array), used by roster/price/points logic.
+- `championships` - leagues available through `?key=...`.
+
+Championship entry example:
+
+```json
+{
+  "key": "predestinati",
+  "name": "PREDESTINATI",
+  "players": [
+    {
+      "code": "ERI",
+      "name": "Kebab Creatine Team",
+      "team": {
+        "constructors": ["MCL", "FER"],
+        "captain": "ANT",
+        "drivers": ["BOR", "COL", "PER", "BOT"]
+      }
+    }
+  ]
+}
+```
+
+Notes:
+- `key` is the URL key (`?key=...`), so keep it unique and URL-safe.
+- `players[].code` is the player identifier shown in the app.
+- `team.captain` is the X2 driver and is separate from `team.drivers`.
+- All driver/constructor codes must exist in `drivers` / `constructors`.
+
+### `data/points.json` / `data/<year>_points.json`
+
+Top-level object keyed by round `id`. Each round contains `drivers` and/or `constructors` maps keyed by code:
+
+```json
+{
+  "australia": {
+    "drivers": {
+      "VER": { "pts": 50, "exp": 24.1 }
+    },
+    "constructors": {
+      "FER": { "pts": 69, "exp": 59.4 }
+    }
+  }
+}
+```
+
+- `pts` - actual points.
+- `exp` - expected points (used for accuracy/expected-based metrics).
+- `price` - optional price snapshot for that round entry.
+
+### `data/history.json`
+
+Top-level object keyed by season year (`"2026"`, `"2025"`, ...). Each year can contain:
+
+- `type` (optional) - e.g. `"legacy"` (shows the `LEGACY` badge in History).
+- `drivers` / `constructors` - season catalogs (name, init price; drivers also include constructor).
+- `rounds` - season calendar (same shape as registry rounds).
+- `transfers` - season transfers.
+- `championships` - archived league rosters/standings for that year.
+
+## Set up a new championship
+
+1. Open `data/registry.json`.
+2. Add a new object inside `championships` with a unique `key` and a display `name`.
+3. Add players (unique `code` values). For each player set a `team` using valid codes:
+   - `captain` - driver code (X2, separate from `drivers`)
+   - `drivers` - driver codes
+   - `constructors` - constructor codes
+4. Start the local server and open the league:
+
+```text
+http://localhost:8000/?key=<your-key>
+```
+
+To make the season appear correctly in History, also add/update the matching year entry in `data/history.json` (see below).
+
+## Add a season to History (including the current season)
+
+The History view reads `data/history.json` (top-level keys are season years). To add a season (or expose the current season in History):
+
+1. Add a year entry in `data/history.json` (e.g. `"2027"`).
+2. Inside that year, add:
+   - `drivers` / `constructors` catalogs for that season.
+   - `rounds` (same schema as `data/registry.json`; round `id` values must match points files).
+   - `transfers` (if any).
+   - `championships`: for each league include `key`, `name`, and `players` with `code`, `name`, and `team` (`captain`, `drivers`, `constructors`). `points`/`rank` can be omitted.
+3. Points data:
+   - **Current season:** points are read from `data/points.json` (and the season config comes from `data/registry.json`).
+   - **Archived season:** add `data/<year>_points.json` (e.g. `data/2025_points.json`). It is loaded automatically when the year key exists in `history.json`; a missing file is skipped.
+
+Keep `championship.key` and round `id`s consistent across `registry.json`, `history.json`, and points files.
 
 ## Built with
 

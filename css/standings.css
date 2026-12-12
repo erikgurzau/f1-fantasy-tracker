@@ -55,7 +55,7 @@
     box-shadow:0 4px 12px rgba(0,0,0,.25); white-space:normal; overflow-wrap:anywhere;
 }
 .standings-team-name-button.open .standings-team-name-tooltip { display:block; }
-.detail-section-sep    { margin-top:.5rem; padding-top:.5rem; border-top:1px solid var(--border); }
+.detail-section-sep    { margin-top:.5rem; padding-top:.5rem !important; border-top:1px solid var(--border); }
 .price-curr-cell       { display:flex; align-items:center; justify-content:flex-end; gap:.35rem; }
 
 .detail-total {

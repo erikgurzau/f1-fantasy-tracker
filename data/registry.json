@@ -78,8 +78,7 @@
             ]
         },
         {
-            "key":"mega-f1-rete",
-            "name":"MEGA-F1-RETE",
+            "key":"mega-f1-rete","name":"MEGA-F1-RETE",
             "players":[
                 {"code":"ERI","name":"Pollo e Creatina F1 Team","team":{"constructors":["MER","FER"],"captain":"LEC","drivers":["LAW","COL","PER","BOT"]}},
                 {"code":"ROS","name":"F1 Rosss Team","team":{"constructors":["FER","VRB"],"captain":"VER","drivers":["LEC","BEA","COL","LIN"]}},

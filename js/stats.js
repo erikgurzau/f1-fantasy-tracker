@@ -72,7 +72,7 @@ function buildSeasonRecords(players, doneRounds, ctx = null) {
         players.map(p => ({ p, r, pts: p.rounds[r.id]?.pts ?? null })).filter(x => x.pts !== null)
     );
 
-    const fi = (cc) => `<img src="https://flagcdn.com/w20/${cc ?? 'un'}.png" width="16" height="11" class="flag-inline">`;
+    const fi = (cc) => `<img src="https://flagcdn.com/w40/${cc ?? 'un'}.png" class="flag-inline" style="height:1em;width:1.4em;object-fit:cover;margin:0 4px 0 0;vertical-align:-0.1em;flex-shrink:0">`;
 
     // best / worst single round — collect ALL tied entries
     const bestPts    = Math.max(...allRounds.map(x => x.pts));
@@ -208,16 +208,16 @@ function buildSeasonRecords(players, doneRounds, ctx = null) {
                 const tooltipContent = sameRound
                     ? `<span class="xpt-tooltip-label">ROUND_${pad(start.n)}</span>
                        <span style="display:flex;align-items:center;gap:.35rem;margin-top:3px">
-                           <img src="https://flagcdn.com/w40/${start.cc ?? 'un'}.png" width="20" height="13" style="border:1px solid var(--border)">
+                           <img src="https://flagcdn.com/w40/${start.cc ?? 'un'}.png" style="height:1em;width:1.4em;object-fit:cover;margin:0 4px 0 0;vertical-align:-0.1em;border:1px solid var(--border);flex-shrink:0">
                            <span style="font-size:.78rem;color:var(--text-main)">${start.name.toUpperCase()}</span>
                        </span>`
                     : `<span class="xpt-tooltip-label">R${pad(start.n)} → R${pad(end.n)}</span>
                        <span style="display:flex;align-items:center;gap:.35rem;margin-top:3px">
-                           <img src="https://flagcdn.com/w40/${start.cc ?? 'un'}.png" width="20" height="13" style="border:1px solid var(--border)">
+                           <img src="https://flagcdn.com/w40/${start.cc ?? 'un'}.png" style="height:1em;width:1.4em;object-fit:cover;margin:0 4px 0 0;vertical-align:-0.1em;border:1px solid var(--border);flex-shrink:0">
                            <span style="font-size:.78rem;color:var(--text-main)">${start.name.toUpperCase()}</span>
                        </span>
                        <span style="display:flex;align-items:center;gap:.35rem;margin-top:3px">
-                           <img src="https://flagcdn.com/w40/${end.cc ?? 'un'}.png" width="20" height="13" style="border:1px solid var(--border)">
+                           <img src="https://flagcdn.com/w40/${end.cc ?? 'un'}.png" style="height:1em;width:1.4em;object-fit:cover;margin:0 4px 0 0;vertical-align:-0.1em;border:1px solid var(--border);flex-shrink:0">
                            <span style="font-size:.78rem;color:var(--text-main)">${end.name.toUpperCase()}</span>
                        </span>`;
                 infoIcon = `<span class="xpt-tooltip-wrap" onclick="toggleXptTooltip('${ttId}')">
@@ -881,7 +881,7 @@ function buildPlayerStats(rounds, ctx = null) {
                 const roundInfo = round
                     ? `<span class="xpt-tooltip-label">ROUND_${pad(round.n)}</span>
                        <span style="display:flex;align-items:center;gap:.35rem;margin-top:3px">
-                           <img src="https://flagcdn.com/w40/${round.cc ?? 'un'}.png" width="20" height="13" style="border:1px solid var(--border)">
+                           <img src="https://flagcdn.com/w40/${round.cc ?? 'un'}.png" style="height:1em;width:1.4em;object-fit:cover;margin:0 4px 0 0;vertical-align:-0.1em;border:1px solid var(--border);flex-shrink:0">
                            <span style="font-size:.78rem;color:var(--text-main)">${round.name.toUpperCase()}</span>
                        </span>`
                     : `<span class="xpt-tooltip-label">—</span>`;
@@ -1012,7 +1012,7 @@ function buildStatCardRow(rank, tagColor, code, name, totalPts, avgPts, ptsPerM,
         const roundInfo = round
             ? `<span class="xpt-tooltip-label">ROUND_${pad(round.n)}</span>
                <span style="display:flex;align-items:center;gap:.35rem;margin-top:3px">
-                   <img src="https://flagcdn.com/w40/${round.cc ?? 'un'}.png" width="20" height="13" style="border:1px solid var(--border)">
+                   <img src="https://flagcdn.com/w40/${round.cc ?? 'un'}.png" style="height:1em;width:1.4em;object-fit:cover;margin:0 4px 0 0;vertical-align:-0.1em;border:1px solid var(--border);flex-shrink:0">
                    <span style="font-size:.78rem;color:var(--text-main)">${round.name.toUpperCase()}</span>
                </span>`
             : `<span class="xpt-tooltip-label">—</span>`;

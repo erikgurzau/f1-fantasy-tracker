@@ -11,6 +11,16 @@ function sortDriverCodesByPrice(codes, getPrice) {
     });
 }
 
+function orderRosterDrivers(codes, captainCode, getInitPrice) {
+    return [
+        ...(codes.includes(captainCode) ? [captainCode] : []),
+        ...sortDriverCodesByPrice(
+            codes.filter((code) => code !== captainCode),
+            getInitPrice
+        ),
+    ];
+}
+
 function renderTeamNameSection(name) {
     const value = String(name ?? '').trim();
     if (!value) return '';
@@ -18,7 +28,7 @@ function renderTeamNameSection(name) {
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
     return `<div class="standings-team-name">
-        <div class="label">NAME_TEAM</div>
+        <div class="label">TEAM_NAME</div>
         <button type="button" class="standings-team-name-button" aria-expanded="false" onclick="toggleTeamNameTooltip(this)">
             <span class="standings-team-name-text">${safeValue}</span>
             <span class="standings-team-name-tooltip" role="tooltip">${safeValue}</span>
@@ -204,39 +214,60 @@ function activeRoster(codes, p) {
 // red OUT arrow; its replacement is listed right below it with a green IN arrow.
 // Works whether `codes` is the original team (…OCO…) or already the post-transfer
 // one (…CAM…): in both cases the OUT driver is shown followed by its replacement.
+function collectRosterDisplayCodes(codes, transfers) {
+    const displayCodes = new Set(codes);
+    let changed = true;
+    while (changed) {
+        changed = false;
+        for (const t of transfers) {
+            if (t.out && t.in && (displayCodes.has(t.in) || displayCodes.has(t.out))) {
+                if (!displayCodes.has(t.out)) { displayCodes.add(t.out); changed = true; }
+                if (!displayCodes.has(t.in))  { displayCodes.add(t.in);  changed = true; }
+            }
+        }
+    }
+    return [...displayCodes];
+}
+
+// Price rows for a list of drivers/constructors. A transferred-out code gets a
+// red OUT arrow; its replacement gets a green IN arrow. Codes are sorted by
+// displayed init price (captain/X2 always first for drivers); transfers are not forced adjacent.
+function rosterInitPrice(code, type, transfers, rounds, results, catalog) {
+    const incomingTransfer = (transfers ?? []).find(t => t.in === code);
+    const reg = catalog?.[code];
+    if (!incomingTransfer) return Number(reg?.init_price ?? 0);
+
+    const byRound = transferEntryPrice(code, transfers, rounds, results);
+    if (Number.isFinite(byRound)) return byRound;
+
+    const prev = Number(incomingTransfer.previous_price);
+    if (Number.isFinite(prev)) return prev;
+    const price = Number(incomingTransfer.price);
+    if (Number.isFinite(price)) return price;
+
+    return Number(reg?.init_price ?? 0);
+}
+
 function buildRosterRows(codes, type, p, roundId = selectedRound) {
     const transfers = fantasyTransfersForTeam(p.startTeam ?? p.team, REG.transfers, REG.rounds)
         .filter(t => t.out && t.in);
-    const seen = new Set();
+    const catalog = type === 'drivers' ? REG.drivers : REG.constructors;
+    const displayCodes = collectRosterDisplayCodes(codes, transfers);
     let html = '';
 
-    // follow "in ← out" links back to the original driver of that slot
-    const rootOf = code => {
-        const guard = new Set();
-        let c = code;
-        for (;;) {
-            const t = transfers.find(t => t.in === c);
-            if (!t || guard.has(c)) return c;
-            guard.add(c);
-            c = t.out;
-        }
-    };
-    const emit = (code, isIn) => {
-        if (seen.has(code)) return;
-        seen.add(code);
-        const next = transfers.filter(t => t.out === code);
-        const incomingTransfer = isIn ? transfers.find(t => t.in === code) : null;
+    const emit = (code) => {
+        const incomingTransfer = transfers.find(t => t.in === code);
+        const isIn = !!incomingTransfer;
+        const isOut = transfers.some(t => t.out === code);
         html += buildPriceRow(code, type, code === p.team.captain, {
-            isIn, isOut: next.length > 0, roundId, constructor: incomingTransfer?.constructor,
-            acquisitionPrice: incomingTransfer ? transferEntryPrice(code, transfers, REG.rounds, RESULTS) : null,
+            isIn, isOut, roundId, constructor: incomingTransfer?.constructor,
+            acquisitionPrice: isIn ? rosterInitPrice(code, type, transfers, REG.rounds, RESULTS, catalog) : null,
         });
-        next.forEach(t => emit(t.in, true));
     };
     const orderedCodes = type === 'drivers'
-        ? sortDriverCodesByPrice(codes, code =>
-            latestPrice(code, type) ?? REG.drivers[code]?.init_price ?? 0)
-        : codes;
-    orderedCodes.forEach(c => emit(rootOf(c), false));
+        ? orderRosterDrivers(displayCodes, p.team.captain, code => rosterInitPrice(code, type, transfers, REG.rounds, RESULTS, catalog))
+        : displayCodes;
+    orderedCodes.forEach(emit);
     return html;
 }
 

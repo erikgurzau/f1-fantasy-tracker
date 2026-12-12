@@ -477,7 +477,7 @@ function buildH2HRoundTable(pA, pB, rounds, colA, colB) {
         return `<div class="h2h-round-row ${bgClass}">
             <div class="h2h-rr-round">
                 <span>R${pad(r.n)}</span>
-                <img src="https://flagcdn.com/w40/${cc}.png" width="16" height="11" style="border:1px solid var(--border)">
+                <img src="https://flagcdn.com/w40/${cc}.png" style="height:1em;width:1.4em;object-fit:cover;margin:0 4px 0 0;vertical-align:-0.1em;border:1px solid var(--border);flex-shrink:0">
             </div>
             <div class="h2h-rr-pts">${ptAHtml}</div>
             <div class="h2h-rr-pts">${ptBHtml}</div>

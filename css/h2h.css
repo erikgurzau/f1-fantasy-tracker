@@ -29,7 +29,7 @@
 .h2h-opt:hover        { background:var(--bg-hover); }
 .h2h-opt--active      { background:rgba(88,166,255,.1); }
 .h2h-opt > span:first-child { font-weight:700; flex-shrink:0; color:var(--text-main); }
-.h2h-opt-name         { font-size:.72rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.h2h-opt-name         { font-size:.72rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-transform:none; }
 
 /* scoreboard */
 .h2h-scoreboard   { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:1rem; text-align:center; }

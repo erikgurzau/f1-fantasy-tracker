@@ -119,7 +119,7 @@ function buildTeamInsights(roundId, budget = 100, useInit = insightsUseInitPrice
         const round = data.rounds.find(r => r.id === roundId);
         const cc    = round?.cc ?? 'un';
         const roundTag = round
-            ? `<div class="s-player-name ps-4"><img src="https://flagcdn.com/w40/${cc}.png" width="16" height="11" class="flag-inline">${round.name.toUpperCase()}</div>`
+            ? `<div class="s-player-name ps-4 d-flex align-items-center gap-1"><img src="https://flagcdn.com/w40/${cc}.png" class="flag-inline" style="height:1em;width:1.4em;object-fit:cover;margin:0 4px 0 0;vertical-align:-0.1em;flex-shrink:0">${round.name.toUpperCase()}</div>`
             : '';
         return `
             <div class="card-db">

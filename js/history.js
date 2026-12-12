@@ -277,7 +277,7 @@ globalThis.renderHistory = function renderHistory() {
       : `R${pad(start.n)} → R${pad(end.n)}`;
     const roundRows = (sameRound ? [start] : [start, end]).map((round) => `
       <span style="display:flex;align-items:center;gap:.35rem;margin-top:3px">
-        <img src="https://flagcdn.com/w40/${escapeHtml(round.cc ?? "un")}.png" width="20" height="13" style="border:1px solid var(--border)">
+        <img src="https://flagcdn.com/w40/${escapeHtml(round.cc ?? "un")}.png" style="height:1em;width:1.4em;object-fit:cover;margin:0 4px 0 0;vertical-align:-0.1em;border:1px solid var(--border);flex-shrink:0">
         <span style="font-size:.78rem;color:var(--text-main)">${escapeHtml(round.name ?? "").toUpperCase()}</span>
       </span>`).join("");
     return `<span class="xpt-tooltip-wrap" onclick="toggleXptTooltip('${tooltipId}')">
@@ -523,29 +523,16 @@ globalThis.renderHistory = function renderHistory() {
       const catalog = type === "drivers" ? drivers : constructors;
       const transfers = (playerTransfers ?? [])
         .filter((transfer) => transfer?.out && transfer?.in);
-      const seen = new Set();
+      const displayCodes = collectRosterDisplayCodes(codes, transfers);
+
       let html = "";
-
-      const rootOf = (code) => {
-        const visited = new Set();
-        let current = code;
-        while (true) {
-          const transfer = transfers.find((item) => item.in === current);
-          if (!transfer || visited.has(current)) return current;
-          visited.add(current);
-          current = transfer.out;
-        }
-      };
-
-      const emit = (code, isIn = false) => {
-        if (seen.has(code)) return;
-        seen.add(code);
-        const nextTransfers = transfers.filter((item) => item.out === code);
+      const emit = (code) => {
         const item = catalog[code];
-        const incomingTransfer = isIn ? transfers.find((transfer) => transfer.in === code) : null;
-        const initPrice = incomingTransfer
-          ? (transferEntryPrice(code, transfers, seasonRounds, seasonResults) ?? Number(item.init_price))
-          : Number(item.init_price);
+        if (!item) return;
+        const incomingTransfer = transfers.find((transfer) => transfer.in === code);
+        const isIn = !!incomingTransfer;
+        const isOut = transfers.some((transfer) => transfer.out === code);
+        const initPrice = rosterInitPrice(code, type, transfers, seasonRounds, seasonResults, catalog);
         const currentPrice = season.prices?.[type]?.[code];
         const currentPriceHtml = Number.isFinite(currentPrice)
           ? `${diffHtml(currentPrice - initPrice, true)}<span>${currentPrice.toFixed(1)}M</span>`
@@ -555,7 +542,7 @@ globalThis.renderHistory = function renderHistory() {
           : tagColor(code, code);
         const arrows = (isIn
           ? '<i class="bi bi-arrow-up-short pos ms-1"></i><span class="pos diff-small">IN</span>'
-          : "") + (nextTransfers.length
+          : "") + (isOut
           ? '<i class="bi bi-arrow-down-short neg ms-1"></i><span class="neg diff-small">OUT</span>'
           : "");
         const captain = type === "drivers" && code === roster.captain;
@@ -566,14 +553,12 @@ globalThis.renderHistory = function renderHistory() {
           <div>${initPrice.toFixed(1)}M</div>
           <div class="price-curr-cell">${currentPriceHtml}</div>
         </div>`;
-        nextTransfers.forEach((transfer) => emit(transfer.in, true));
       };
 
       const orderedCodes = type === "drivers"
-        ? sortDriverCodesByPrice(codes, (code) =>
-            season.prices?.drivers?.[code] ?? catalog[code]?.init_price ?? 0)
-        : codes;
-      orderedCodes.forEach((code) => emit(rootOf(code)));
+        ? orderRosterDrivers(displayCodes, roster.captain, (code) => rosterInitPrice(code, type, transfers, seasonRounds, seasonResults, catalog))
+        : displayCodes;
+      orderedCodes.forEach((code) => emit(code));
       return html;
     };
 
@@ -894,8 +879,9 @@ globalThis.renderHistory = function renderHistory() {
         <div class="label history-section-label mt-4 mb-2">
           <span><i class="bi bi-calendar3 me-2"></i>SEASON_EXPLORER</span>
           <div class="history-season-label-controls">
+            ${model.seasons.length > 1 ? `
             <button type="button" class="history-wheel-btn" data-history-year-shift="-1" aria-label="Previous season"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
-            <button type="button" class="history-wheel-btn" data-history-year-shift="1" aria-label="Next season"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+            <button type="button" class="history-wheel-btn" data-history-year-shift="1" aria-label="Next season"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>` : ""}
             <button type="button" id="btn-goto-history-recent" data-history-go-recent class="btn-goto-current" style="display:none">
               <i class="bi bi-record-circle me-1"></i>RECENT
             </button>

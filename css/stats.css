@@ -164,7 +164,7 @@
 }
 .player-round-row:last-child { border-bottom:none; }
 .player-round-info  { display:flex; align-items:center; gap:.5rem; min-width:0; flex:1; overflow:hidden; }
-.player-round-flag  { width:18px; height:12px; object-fit:cover; border:1px solid var(--border); flex-shrink:0; }
+.player-round-flag  { height:1em; width:1.4em; object-fit:cover; border:1px solid var(--border); flex-shrink:0; margin-right:3px; }
 .player-round-label { font-weight:700; color:var(--text-muted); flex-shrink:0; }
 .player-round-name  { flex-shrink:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .player-round-date  { font-size:.7rem; color:var(--text-muted); flex-shrink:0; }

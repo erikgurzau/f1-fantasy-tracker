@@ -146,8 +146,9 @@ function renderTransferRowsHtml(playerTransfers, transfers, rounds, drivers) {
         .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
     const roundTag = roundId => {
         const round = rounds?.find(item => item.id === roundId);
+        const name = (round?.name ?? round?.id ?? '').toUpperCase();
         return round
-            ? `<img src="https://flagcdn.com/w40/${escape(round.cc ?? 'un')}.png" width="16" height="11" class="flag-inline me-1">R${escape(round.n)}`
+            ? `<span class="d-inline-flex align-items-center gap-1"><img src="https://flagcdn.com/w40/${escape(round.cc ?? 'un')}.png" class="flag-inline" style="height:1em;width:1.4em;object-fit:cover;margin:0 4px 0 0;vertical-align:-0.1em;flex-shrink:0">${escape(name)}</span>`
             : '';
     };
     const tag = (code, constructor) => {
@@ -164,13 +165,13 @@ function renderTransferRowsHtml(playerTransfers, transfers, rounds, drivers) {
             const inConstructor = drivers?.[event.in]
                 ? (event.constructor ?? driverConstructorAtRound(event.in, event.round, drivers, rounds, transfers))
                 : event.in;
-            return `<div class="hub-row price-row">
-                <div class="d-flex align-items-center">${event.out ? `${tag(event.out, outConstructor)}<i class="bi bi-arrow-down-short neg ms-1"></i><span class="neg diff-small">OUT</span>` : ''}</div>
-                <div class="d-flex align-items-center justify-content-end">${event.in ? `${tag(event.in, inConstructor)}<i class="bi bi-arrow-up-short pos ms-1"></i><span class="pos diff-small">IN</span>` : ''}</div>
-                <div class="d-flex align-items-center justify-content-end">${roundTag(event.round)}</div>
+            return `<div class="hub-row price-row transfer-row">
+                <div class="d-flex align-items-center">${roundTag(event.round)}</div>
+                <div class="d-flex align-items-center justify-content-end">${event.out ? tag(event.out, outConstructor) : ''}</div>
+                <div class="d-flex align-items-center justify-content-end">${event.in ? tag(event.in, inConstructor) : ''}</div>
             </div>`;
         }).join('');
-    return `<div class="hub-row price-row hub-row-hd detail-section-sep"><div>TRANSFERS</div><div></div><div class="text-end">ROUND</div></div>${rows}`;
+    return `<div class="hub-row price-row hub-row-hd detail-section-sep transfer-row"><div>TRANSFERS</div><div class="text-end"><i class="bi bi-arrow-down-short neg"></i><span class="neg diff-small">OUT</span></div><div class="text-end"><i class="bi bi-arrow-up-short pos"></i><span class="pos diff-small">IN</span></div></div>${rows}`;
 }
 
 function fantasyTeamAtRound(startTeam, transfers, roundId, rounds) {
